@@ -37,3 +37,9 @@ frontend/.env.local
 frontend/.next/
 frontend/out/
 npm-debug.log*
+
+.claude/skills/**/node_modules/
+.claude/skills/**/cli/
+.claude/skills/**/gallery/
+.claude/skills/**/tests/
+.claude/skills/**/screenshots/
