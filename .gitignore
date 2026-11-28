@@ -26,3 +26,14 @@ replay_pid*
 # Build output directory
 out/
 bin/
+
+# Node.js / Full-Stack Monorepo
+node_modules/
+.env
+backend/.env
+backend/dist/
+frontend/.env
+frontend/.env.local
+frontend/.next/
+frontend/out/
+npm-debug.log*

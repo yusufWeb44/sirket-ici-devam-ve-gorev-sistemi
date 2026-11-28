@@ -1,0 +1,289 @@
+// Youssef AYOUBI - 230404906 (Enum yapilari, Kullanici, Departman, Gorev, GorevGecmisi, Bildirim)
+// Ahmad Alamin - 230404933 (DevamKaydi, SistemAyarlari)
+// Adnan Dervis - 230404935 (IzinTalebi)
+// Mohamad BIRAHJAKLI - 230404939 (DevamDuzeltmeTalebi, AylikMaliOzet, IslemGecmisiLog)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== 9 ENUMS ====================
+
+enum Rol {
+  CALISAN
+  DEPARTMAN_YONETICISI
+  IK_HESAP_SORUMLUSU
+  SISTEM_YONETICISI
+}
+
+enum DevamDurumu {
+  ERKEN
+  ZAMANINDA
+  GEC
+  ASIRI_GEC
+  DEVAMSIZ
+}
+
+enum IzinTuru {
+  YILLIK
+  MAZERET
+  SAGLIK
+  UCRETSIZ
+}
+
+enum IzinDurumu {
+  BEKLIYOR
+  ONAYLANDI
+  REDDEDILDI
+  IPTAL_EDILDI
+}
+
+enum GorevDurumu {
+  YENI
+  ATANDI
+  DEVAM_EDIYOR
+  INCELEME_BEKLIYOR
+  DUZELTME_ISTENDI
+  TAMAMLANDI
+}
+
+enum Oncelik {
+  DUSUK
+  ORTA
+  YUKSEK
+  ACIL
+}
+
+enum DuzeltmeTuru {
+  EKSIK_GIRIS
+  EKSIK_CIKIS
+  KONUM_HATASI
+}
+
+enum TalepDurumu {
+  BEKLIYOR
+  ONAYLANDI
+  REDDEDILDI
+}
+
+enum BildirimTuru {
+  GOREV_ATAMA
+  GOREV_INCELEME
+  IZIN_KARARI
+  DUZELTME_SONUCU
+}
+
+// ==================== 11 MODELS ====================
+
+// 1. Kullanici (Calisan, DepartmanYoneticisi, IKVeHesapSorumlusu, SistemYoneticisi tek tabloda rol tabanli)
+model Kullanici {
+  kullaniciId          Int       @id @default(autoincrement())
+  kullaniciAdi         String    @unique
+  sifreHash            String
+  ad                   String
+  soyad                String
+  eposta               String    @unique
+  telefon              String?
+  rol                  Rol       @default(CALISAN)
+  aktifMi              Boolean   @default(true)
+  olusturmaTarihi      DateTime  @default(now())
+  sonGirisTarihi       DateTime?
+  unvan                String?
+  temelUcret           Float     @default(0)
+  yonetilenDepartmanId Int?
+  sorumlulukAlani      String?
+  yetkiSeviyesi        String?
+
+  departmanId Int?
+  departman   Departman? @relation("DepartmanCalisanlari", fields: [departmanId], references: [departmanId])
+
+  devamKayitlari          DevamKaydi[]
+  izinTalepleri           IzinTalebi[]          @relation("CalisanIzinleri")
+  onaylananIzinler        IzinTalebi[]          @relation("YoneticiIzinKararlari")
+  atananGorevler          Gorev[]               @relation("AtananGorevler")
+  incelenenGorevler       Gorev[]               @relation("IncelemeSorumlusuGorevleri")
+  gorevGecmisiIslemleri   GorevGecmisi[]
+  duzeltmeTalepleri       DevamDuzeltmeTalebi[] @relation("CalisanDuzeltmeleri")
+  kararVerilenDuzeltmeler DevamDuzeltmeTalebi[] @relation("AdminDuzeltmeKararlari")
+  aylikMaliOzetler        AylikMaliOzet[]
+  bildirimler             Bildirim[]
+  islemLoglari            IslemGecmisiLog[]
+}
+
+// 2. Departman
+model Departman {
+  departmanId     Int      @id @default(autoincrement())
+  departmanAdi    String   @unique
+  yoneticiId      Int?
+  aktifMi         Boolean  @default(true)
+  olusturmaTarihi DateTime @default(now()) @db.Date
+
+  calisanlar Kullanici[] @relation("DepartmanCalisanlari")
+  gorevler   Gorev[]
+}
+
+// 3. SistemAyarlari
+model SistemAyarlari {
+  ayarId                   Int      @id @default(autoincrement())
+  sirketEnlem              Float
+  sirketBoylam             Float
+  kabulYaricapiMetre       Float    @default(150)
+  maksimumBelirsizlikMetre Float    @default(100)
+  mesaiBaslangic           String   @default("09:00")
+  mesaiBitis               String   @default("17:00")
+  calismaGunleri           String[] @default(["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"])
+  yesilPuanEsikDakika      Int      @default(60)
+  kirmiziPuanAltDakika     Int      @default(60)
+  asiriGecEsikDakika       Int      @default(120)
+  yesilPuanPrimTutari      Float    @default(500)
+  kirmiziPuanKesintiTutari Float    @default(100)
+  zamanDilimi              String   @default("Europe/Istanbul")
+}
+
+// 4. DevamKaydi (IK-03, IK-04, IK-05, IK-06, IK-13)
+model DevamKaydi {
+  kayitId               Int          @id @default(autoincrement())
+  calisanId             Int
+  calisan               Kullanici    @relation(fields: [calisanId], references: [kullaniciId])
+  tarih                 DateTime     @db.Date
+  girisZamani           DateTime?
+  cikisZamani           DateTime?
+  girisEnlem            Float?
+  girisBoylam           Float?
+  girisDogrulukPayi     Float?
+  girisOlcumZamani      DateTime?
+  cikisEnlem            Float?
+  cikisBoylam           Float?
+  cikisDogrulukPayi     Float?
+  cikisOlcumZamani      DateTime?
+  durum                 DevamDurumu
+  adayYesilPuan         Int          @default(0)
+  kesinlesenYesilPuan   Int          @default(0)
+  kirmiziPuan           Int          @default(0)
+  erkenGirisOnaylandiMi Boolean      @default(false)
+
+  duzeltmeTalepleri DevamDuzeltmeTalebi[]
+
+  @@unique([calisanId, tarih])
+}
+
+// 5. DevamDuzeltmeTalebi (IK-07)
+model DevamDuzeltmeTalebi {
+  talepId           Int          @id @default(autoincrement())
+  calisanId         Int
+  calisan           Kullanici    @relation("CalisanDuzeltmeleri", fields: [calisanId], references: [kullaniciId])
+  devamKaydiId      Int?
+  devamKaydi        DevamKaydi?  @relation(fields: [devamKaydiId], references: [kayitId])
+  tarih             DateTime     @db.Date
+  duzeltmeTuru      DuzeltmeTuru
+  gerekce           String
+  durum             TalepDurumu  @default(BEKLIYOR)
+  kararVerenAdminId Int?
+  kararVerenAdmin   Kullanici?   @relation("AdminDuzeltmeKararlari", fields: [kararVerenAdminId], references: [kullaniciId])
+  kararGerekcesi    String?
+  kararZamani       DateTime?
+  olusturmaZamani   DateTime     @default(now())
+}
+
+// 6. IzinTalebi (IK-08, IK-09, IK-10)
+model IzinTalebi {
+  izinId              Int        @id @default(autoincrement())
+  calisanId           Int
+  calisan             Kullanici  @relation("CalisanIzinleri", fields: [calisanId], references: [kullaniciId])
+  baslangicTarihi     DateTime   @db.Date
+  bitisTarihi         DateTime   @db.Date
+  izinTuru            IzinTuru
+  aciklama            String?
+  durum               IzinDurumu @default(BEKLIYOR)
+  onaylayanYoneticiId Int?
+  onaylayanYonetici   Kullanici? @relation("YoneticiIzinKararlari", fields: [onaylayanYoneticiId], references: [kullaniciId])
+  retGerekcesi        String?
+  olusturmaZamani     DateTime   @default(now())
+  kararZamani         DateTime?
+}
+
+// 7. Gorev (IK-11, IK-12)
+model Gorev {
+  gorevId             Int          @id @default(autoincrement())
+  baslik              String
+  aciklama            String
+  oncelik             Oncelik
+  sonTeslimTarihi     DateTime     @db.Date
+  hedefDepartmanId    Int
+  hedefDepartman      Departman    @relation(fields: [hedefDepartmanId], references: [departmanId])
+  atananCalisanId     Int?
+  atananCalisan       Kullanici?   @relation("AtananGorevler", fields: [atananCalisanId], references: [kullaniciId])
+  incelemeSorumlusuId Int
+  incelemeSorumlusu   Kullanici    @relation("IncelemeSorumlusuGorevleri", fields: [incelemeSorumlusuId], references: [kullaniciId])
+  durum               GorevDurumu  @default(YENI)
+  retGerekcesi        String?
+  olusturmaTarihi     DateTime     @default(now())
+  tamamlanmaTarihi    DateTime?
+
+  gecmis GorevGecmisi[]
+}
+
+// 8. GorevGecmisi (UC-06, UC-07, UC-08)
+model GorevGecmisi {
+  gecmisId      Int          @id @default(autoincrement())
+  gorevId       Int
+  gorev         Gorev        @relation(fields: [gorevId], references: [gorevId], onDelete: Cascade)
+  oncekiDurum   GorevDurumu?
+  yeniDurum     GorevDurumu
+  islemYapanId  Int
+  islemYapan    Kullanici    @relation(fields: [islemYapanId], references: [kullaniciId])
+  islemZamani   DateTime     @default(now())
+  yorum         String
+}
+
+// 9. AylikMaliOzet (IK-14)
+model AylikMaliOzet {
+  ozetId              Int       @id @default(autoincrement())
+  calisanId           Int
+  calisan             Kullanici @relation(fields: [calisanId], references: [kullaniciId])
+  yil                 Int
+  ay                  Int
+  toplamYesilPuan     Int
+  toplamKirmiziPuan   Int
+  toplamIzinliGun     Int
+  toplamDevamsizGun   Int
+  temelUcret          Float
+  ornekPrimTutari     Float
+  ornekKesintiTutari  Float
+  netMaliFark         Float
+  kilitliMi           Boolean   @default(false)
+  olusturmaZamani     DateTime  @default(now())
+
+  @@unique([calisanId, yil, ay])
+}
+
+// 10. Bildirim
+model Bildirim {
+  bildirimId       Int          @id @default(autoincrement())
+  aliciKullaniciId Int
+  alici            Kullanici    @relation(fields: [aliciKullaniciId], references: [kullaniciId])
+  baslik           String
+  mesaj            String
+  tur              BildirimTuru
+  ilgiliKayitId    Int
+  okunduMu         Boolean      @default(false)
+  olusturmaZamani  DateTime     @default(now())
+}
+
+// 11. IslemGecmisiLog (IK-07, IK-13, IK-02 Denetim Izi)
+model IslemGecmisiLog {
+  logId                 Int       @id @default(autoincrement())
+  islemYapanKullaniciId Int
+  islemYapan            Kullanici @relation(fields: [islemYapanKullaniciId], references: [kullaniciId])
+  islemTuru             String
+  hedefKayitId          Int
+  eskiDeger             String
+  yeniDeger             String
+  gerekce               String
+  islemZamani           DateTime  @default(now())
+}
