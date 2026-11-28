@@ -43,3 +43,9 @@ npm-debug.log*
 .claude/skills/**/gallery/
 .claude/skills/**/tests/
 .claude/skills/**/screenshots/
+# Ignore heavy skill assets, keep only core instruction docs
+.claude/skills/*
+!.claude/skills/*/
+.claude/skills/*/*
+!.claude/skills/*/SKILL.md
+!.claude/skills/*/ui-cheatsheet.md
