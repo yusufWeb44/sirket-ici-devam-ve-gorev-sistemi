@@ -12,6 +12,7 @@ interface AuthContextValue {
   login: (kullaniciAdi: string, sifre: string) => Promise<void>;
   logout: () => void;
   refreshProfile: () => Promise<void>;
+  refreshNotifications: () => Promise<void>;
   markNotificationRead: (bildirimId: number) => Promise<void>;
   hasRole: (...roles: Rol[]) => boolean;
 }
@@ -46,9 +47,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const refreshNotifications = useCallback(async () => {
+    const token = getStoredToken();
+    if (!token) return;
+    try {
+      const res = await apiRequest<{ success: boolean; bildirimler: Bildirim[] }>("/auth/me");
+      setBildirimler(res.bildirimler || []);
+    } catch {
+      // Sessiz arka plan yenilemesinde aktif oturum akisi bozulmaz
+    }
+  }, []);
+
   useEffect(() => {
     refreshProfile();
   }, [refreshProfile]);
+
+  useEffect(() => {
+    if (!user) return;
+    const handleFocusOrVisibility = () => {
+      if (document.visibilityState !== "hidden") {
+        void refreshNotifications();
+      }
+    };
+    window.addEventListener("focus", handleFocusOrVisibility);
+    document.addEventListener("visibilitychange", handleFocusOrVisibility);
+    const intervalId = window.setInterval(() => {
+      void refreshNotifications();
+    }, 15000);
+    return () => {
+      window.removeEventListener("focus", handleFocusOrVisibility);
+      document.removeEventListener("visibilitychange", handleFocusOrVisibility);
+      window.clearInterval(intervalId);
+    };
+  }, [user, refreshNotifications]);
 
   const login = async (kullaniciAdi: string, sifre: string) => {
     const res = await apiRequest<{ success: boolean; token: string; user: Kullanici }>("/auth/login", {
@@ -87,6 +118,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         logout,
         refreshProfile,
+        refreshNotifications,
         markNotificationRead,
         hasRole,
       }}

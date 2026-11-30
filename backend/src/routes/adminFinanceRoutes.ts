@@ -18,6 +18,7 @@ import {
   getSettings,
   getUsers,
   markAbsentForDate,
+  resetUserPassword,
   updateSettings,
   updateUserRole,
   updateUserStatus,
@@ -88,6 +89,11 @@ router.patch(
   "/users/:id/role",
   rolGerekli([Rol.SISTEM_YONETICISI], "Kullanici rol atamasi"),
   updateUserRole
+);
+router.put(
+  "/users/:id/password",
+  rolGerekli([Rol.SISTEM_YONETICISI], "Kullanici sifresi sifirlama"),
+  resetUserPassword
 );
 
 router.get("/departments", getDepartments);

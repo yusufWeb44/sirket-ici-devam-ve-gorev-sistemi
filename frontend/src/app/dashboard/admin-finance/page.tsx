@@ -2,12 +2,12 @@
 // Mohamad BIRAHJAKLI - 230404939 (UC-09 Rapor & Mali Ozet Kilitleme, Duzeltme Karari, Audit Log - IK-07, IK-13, IK-14)
 // Youssef AYOUBI - 230404906 (UC-10 Kullanici, Rol ve Departman Yonetimi - IK-01, IK-02)
 // Ahmad Alamin - 230404933 (UC-10 Sistem Ayarlari ve Devamsiz Isaretleme - IK-03, IK-06, IK-13)
-import React, { useCallback, useEffect, useState } from "react";
-import { Calculator, FileText, Lock, Settings, ShieldCheck, Users } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, Calculator, FileText, KeyRound, Lock, Settings, ShieldCheck, Users } from "lucide-react";
 import { AlertBanner } from "@/components/common/AlertBanner";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { useAuth } from "@/context/AuthContext";
-import { apiRequest, toAlertError } from "@/services/api";
+import { apiRequest, resetUserPassword, toAlertError } from "@/services/api";
 import {
   AlertState,
   AylikMaliOzet,
@@ -23,8 +23,26 @@ import {
 
 type TabKey = "reports" | "finance" | "corrections" | "users" | "settings" | "logs";
 
+interface PendingResetRequest {
+  kullaniciId: number;
+  username: string;
+  fullName: string;
+  timestamp: string;
+  contact: string | null;
+}
+
+function parseResetRequestMessage(text: string): { username: string | null; contact: string | null } {
+  const userMatch = text.match(/^@([^\s(]+)/);
+  const contactMarker = "İletişim:";
+  const contactIdx = text.indexOf(contactMarker);
+  return {
+    username: userMatch ? userMatch[1] : null,
+    contact: contactIdx !== -1 ? text.slice(contactIdx + contactMarker.length).trim() : null,
+  };
+}
+
 export default function AdminFinancePage() {
-  const { user, refreshProfile } = useAuth();
+  const { user, bildirimler, refreshNotifications, refreshProfile, markNotificationRead } = useAuth();
   const [activeTab, setActiveTab] = useState<TabKey>("reports");
   const [alert, setAlert] = useState<AlertState | null>(null);
 
@@ -67,7 +85,12 @@ export default function AdminFinancePage() {
   const [newRol, setNewRol] = useState<Rol>(Rol.CALISAN);
   const [newDeptId, setNewDeptId] = useState("");
   const [newDeptName, setNewDeptName] = useState("");
+  const [resetTargetUserId, setResetTargetUserId] = useState<number | null>(null);
+  const [resetPasswordValue, setResetPasswordValue] = useState("");
+  const [pendingScrollToReset, setPendingScrollToReset] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const rowRefs = useRef<Record<number, HTMLTableRowElement | null>>({});
+  const resetInputRef = useRef<HTMLInputElement | null>(null);
 
   const isAdmin = user?.rol === Rol.SISTEM_YONETICISI;
   const isIK = user?.rol === Rol.IK_HESAP_SORUMLUSU;
@@ -154,9 +177,116 @@ export default function AdminFinancePage() {
     }
   }, [finCalisanId, isAdmin, isIK, isManager, loadFinance, loadReports, user]);
 
+  const loadAuditLogs = useCallback(async () => {
+    if (!isAdmin && !isIK) return;
+    const logRes = await apiRequest<{ success: boolean; loglar: IslemGecmisiLog[] }>("/admin-finance/audit-logs");
+    setAuditLogs(logRes.loglar);
+  }, [isAdmin, isIK]);
+
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    if (activeTab === "users" && isAdmin) {
+      void refreshNotifications();
+      void loadAuditLogs().catch(() => {});
+    }
+  }, [activeTab, isAdmin, loadAuditLogs, refreshNotifications]);
+
+  const unreadResetNotifCount = useMemo(
+    () => bildirimler.filter((b) => !b.okunduMu && b.baslik === "Şifre Sıfırlama Talebi").length,
+    [bildirimler]
+  );
+
+  useEffect(() => {
+    if (isAdmin && unreadResetNotifCount > 0) {
+      void loadAuditLogs().catch(() => {});
+    }
+  }, [isAdmin, loadAuditLogs, unreadResetNotifCount]);
+
+  useEffect(() => {
+    if (resetTargetUserId === null || activeTab !== "users") return;
+    if (pendingScrollToReset) {
+      rowRefs.current[resetTargetUserId]?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    const rafId = requestAnimationFrame(() => {
+      resetInputRef.current?.focus({ preventScroll: true });
+      if (pendingScrollToReset) {
+        setPendingScrollToReset(false);
+      }
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [pendingScrollToReset, resetTargetUserId, activeTab]);
+
+  const pendingResetRequests = useMemo<PendingResetRequest[]>(() => {
+    if (!isAdmin) return [];
+
+    const userById = new Map<number, Kullanici>();
+    const userByUsername = new Map<string, Kullanici>();
+    for (const u of users) {
+      userById.set(u.kullaniciId, u);
+      userByUsername.set(u.kullaniciAdi.toLowerCase(), u);
+    }
+
+    const lastResetAtByUserId = new Map<number, number>();
+    for (const log of auditLogs) {
+      if (log.islemTuru === "SIFRE_SIFIRLAMA") {
+        const ts = new Date(log.islemZamani).getTime();
+        const prev = lastResetAtByUserId.get(log.hedefKayitId) ?? 0;
+        if (ts > prev) lastResetAtByUserId.set(log.hedefKayitId, ts);
+      }
+    }
+
+    const requestsByUserId = new Map<number, PendingResetRequest>();
+    const upsertRequest = (
+      targetId: number,
+      messageText: string,
+      timestamp: string,
+      fallbackFullName = ""
+    ) => {
+      const parsed = parseResetRequestMessage(messageText);
+      const matchedUser =
+        userById.get(targetId) ??
+        (parsed.username ? userByUsername.get(parsed.username.toLowerCase()) : undefined);
+      const resolvedId = matchedUser?.kullaniciId ?? targetId;
+      if (!resolvedId) return;
+
+      const nextTs = new Date(timestamp).getTime();
+      const existing = requestsByUserId.get(resolvedId);
+      if (existing && new Date(existing.timestamp).getTime() >= nextTs) {
+        return;
+      }
+
+      requestsByUserId.set(resolvedId, {
+        kullaniciId: resolvedId,
+        username: matchedUser?.kullaniciAdi ?? parsed.username ?? `kullanici_${resolvedId}`,
+        fullName: matchedUser ? `${matchedUser.ad} ${matchedUser.soyad}` : fallbackFullName,
+        timestamp,
+        contact: parsed.contact,
+      });
+    };
+
+    for (const b of bildirimler) {
+      if (!b.okunduMu && b.baslik === "Şifre Sıfırlama Talebi") {
+        upsertRequest(b.ilgiliKayitId, b.mesaj, b.olusturmaZamani);
+      }
+    }
+
+    for (const log of auditLogs) {
+      if (log.islemTuru !== "SIFRE_SIFIRLAMA_TALEBI") continue;
+      const reqTs = new Date(log.islemZamani).getTime();
+      const resetTs = lastResetAtByUserId.get(log.hedefKayitId) ?? 0;
+      if (reqTs > resetTs) {
+        const fallbackName = log.islemYapan ? `${log.islemYapan.ad} ${log.islemYapan.soyad}` : "";
+        upsertRequest(log.hedefKayitId, log.gerekce, log.islemZamani, fallbackName);
+      }
+    }
+
+    return Array.from(requestsByUserId.values()).sort(
+      (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+    );
+  }, [auditLogs, bildirimler, isAdmin, users]);
 
   const handleLockFinance = async () => {
     setAlert(null);
@@ -355,6 +485,45 @@ export default function AdminFinancePage() {
     }
   };
 
+  const handleResetUserPassword = async (e: React.FormEvent, kullaniciId: number) => {
+    e.preventDefault();
+    setAlert(null);
+    if (resetPasswordValue.trim().length < 6) {
+      setAlert({
+        type: "error",
+        rule: "IK-01",
+        message: "Yeni şifre en az 6 karakter olmalıdır.",
+      });
+      return;
+    }
+
+    setBusyAction(`reset-pw-${kullaniciId}`);
+    try {
+      const res = await resetUserPassword(kullaniciId, resetPasswordValue);
+      setAlert({ type: "success", rule: "IK-01", message: res.message });
+      setResetTargetUserId(null);
+      setResetPasswordValue("");
+      const unreadResetNotifs = bildirimler.filter(
+        (b) => !b.okunduMu && b.baslik === "Şifre Sıfırlama Talebi" && b.ilgiliKayitId === kullaniciId
+      );
+      await Promise.all([
+        ...unreadResetNotifs.map((b) => markNotificationRead(b.bildirimId)),
+        loadAll(),
+      ]);
+    } catch (err) {
+      setAlert(toAlertError(err));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleJumpToPasswordReset = (targetUserId: number) => {
+    setAlert(null);
+    setResetPasswordValue("");
+    setResetTargetUserId(targetUserId);
+    setPendingScrollToReset(true);
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -409,7 +578,12 @@ export default function AdminFinancePage() {
               }`}
             >
               <Users className="h-4 w-4" />
-              Kullanıcı & Departman
+              Kullanıcılar ve Birimler
+              {pendingResetRequests.length > 0 && (
+                <span className="ml-0.5 inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#FFF3DB] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#855000]">
+                  {pendingResetRequests.length}
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -832,6 +1006,66 @@ export default function AdminFinancePage() {
       {/* TAB 4: KULLANICI & DEPARTMAN YONETIMI (UC-10 / IK-01, IK-02) */}
       {activeTab === "users" && isAdmin && (
         <div className="space-y-6">
+          {user?.rol === Rol.SISTEM_YONETICISI && pendingResetRequests.length > 0 && (
+            <div
+              role="region"
+              aria-label="Bekleyen şifre sıfırlama talepleri"
+              className="rounded-[11px] border border-[#F0D290] bg-[#FFF3DB] p-4 text-[#855000] shadow-sm"
+            >
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-[13px] font-semibold">
+                  <AlertTriangle size={16} strokeWidth={1.5} className="shrink-0 text-[#855000]" />
+                  <span>
+                    Bekleyen Şifre Sıfırlama / Giriş Desteği Talepleri ({pendingResetRequests.length})
+                  </span>
+                </div>
+                <span className="text-[11px] font-medium text-[#855000]/80">
+                  İlgili kullanıcı satırında geçici şifre tanımlamak için tıklayın
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                {pendingResetRequests.map((reqItem) => (
+                  <div
+                    key={reqItem.kullaniciId}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-[7px] border border-[#E6C378]/70 bg-white/85 px-3 py-2.5 text-[12px]"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-semibold text-[#172347]">@{reqItem.username}</span>
+                        {reqItem.fullName && (
+                          <span className="font-medium text-[#172347]">({reqItem.fullName})</span>
+                        )}
+                        <span className="text-[11px] tabular-nums text-[#855000]">
+                          • {new Date(reqItem.timestamp).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}
+                        </span>
+                      </div>
+                      <p className="text-[11.5px] text-[#855000]">
+                        {reqItem.contact ? (
+                          <>
+                            <span className="font-semibold">İletişim:</span> {reqItem.contact}
+                          </>
+                        ) : (
+                          "İletişim bilgisi belirtilmedi."
+                        )}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() => handleJumpToPasswordReset(reqItem.kullaniciId)}
+                      className="inline-flex min-h-[33px] shrink-0 items-center gap-1.5 rounded-[7px] bg-[#354FDE] px-3 text-[11.5px] font-medium text-white transition-all duration-150 hover:bg-[#2940C4] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <KeyRound size={13} strokeWidth={1.5} />
+                      Şifre Sıfırla
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <form onSubmit={handleCreateUser} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
               <h3 className="mb-3 text-base font-semibold text-slate-800">Yeni Kullanıcı Hesabı Oluştur</h3>
@@ -945,6 +1179,9 @@ export default function AdminFinancePage() {
                     <th className="px-3 py-2">Departman</th>
                     <th className="px-3 py-2">Rol (IK-02)</th>
                     <th className="px-3 py-2">Durum (IK-01)</th>
+                    {user?.rol === Rol.SISTEM_YONETICISI && (
+                      <th className="px-3 py-2">Şifre Yönetimi</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -952,9 +1189,16 @@ export default function AdminFinancePage() {
                     const isSelf = u.kullaniciId === user?.kullaniciId;
                     const roleBusy = busyAction === `role-${u.kullaniciId}`;
                     const statusBusy = busyAction === `status-${u.kullaniciId}`;
+                    const isResetOpen = resetTargetUserId === u.kullaniciId;
 
                     return (
-                      <tr key={u.kullaniciId}>
+                      <tr
+                        key={u.kullaniciId}
+                        ref={(el) => {
+                          rowRefs.current[u.kullaniciId] = el;
+                        }}
+                        className={isResetOpen ? "bg-[#EEF2FF]/45 transition-colors" : undefined}
+                      >
                         <td className="px-3 py-2">
                           <p className="font-semibold">
                             {u.ad} {u.soyad}
@@ -997,6 +1241,60 @@ export default function AdminFinancePage() {
                                   : "Pasif (Aktifleştir)"}
                           </button>
                         </td>
+                        {user?.rol === Rol.SISTEM_YONETICISI && (
+                          <td className="px-3 py-2">
+                            {isResetOpen ? (
+                              <form
+                                onSubmit={(e) => handleResetUserPassword(e, u.kullaniciId)}
+                                className="flex flex-wrap items-center gap-1.5"
+                              >
+                                <input
+                                  ref={resetInputRef}
+                                  type="password"
+                                  minLength={6}
+                                  required
+                                  disabled={busyAction !== null}
+                                  value={resetPasswordValue}
+                                  onChange={(e) => setResetPasswordValue(e.target.value)}
+                                  placeholder="Yeni şifre (en az 6 karakter)"
+                                  className="h-[33px] w-44 rounded-[7px] border border-[#E0E7F2] bg-white px-2.5 text-[12px] text-[#172347] placeholder:text-[#8E9DBB] focus:border-[#354FDE] focus:outline-none disabled:opacity-50"
+                                />
+                                <button
+                                  type="submit"
+                                  disabled={busyAction !== null}
+                                  className="inline-flex min-h-[33px] items-center justify-center rounded-[7px] bg-[#354FDE] px-3 text-[11.5px] font-medium text-white transition-all duration-150 hover:bg-[#2940C4] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  {busyAction === `reset-pw-${u.kullaniciId}` ? "Sıfırlanıyor..." : "Şifre Sıfırla"}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busyAction !== null}
+                                  onClick={() => {
+                                    setResetTargetUserId(null);
+                                    setResetPasswordValue("");
+                                  }}
+                                  className="inline-flex min-h-[33px] items-center justify-center rounded-[7px] border border-[#E0E7F2] bg-white px-2.5 text-[11.5px] font-medium text-[#5B6B8C] transition-all duration-150 hover:bg-slate-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  İptal
+                                </button>
+                              </form>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={busyAction !== null}
+                                onClick={() => {
+                                  setAlert(null);
+                                  setResetTargetUserId(u.kullaniciId);
+                                  setResetPasswordValue("");
+                                }}
+                                className="inline-flex min-h-[33px] items-center gap-1.5 rounded-[7px] border border-[#E0E7F2] bg-white px-2.5 text-[11.5px] font-medium text-[#172347] transition-all duration-150 hover:border-[#354FDE]/40 hover:bg-[#EEF2FF] hover:text-[#354FDE] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                <KeyRound size={13} strokeWidth={1.5} />
+                                Şifre Sıfırla
+                              </button>
+                            )}
+                          </td>
+                        )}
                       </tr>
                     );
                   })}

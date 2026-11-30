@@ -90,3 +90,33 @@ export function toAlertError(err: unknown): AlertState {
     message: "Beklenmeyen bir hata olustu.",
   };
 }
+
+export async function resetUserPassword(
+  userId: number,
+  yeniSifre: string
+): Promise<{ success: boolean; message: string }> {
+  return apiRequest<{ success: boolean; message: string }>(
+    `/admin-finance/users/${userId}/password`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ yeniSifre }),
+    }
+  );
+}
+
+export async function requestPasswordReset(
+  kullaniciAdi: string,
+  iletisimBilgisi?: string
+): Promise<{ success: boolean; message: string }> {
+  const trimmedContact = iletisimBilgisi?.trim();
+  return apiRequest<{ success: boolean; message: string }>(
+    "/auth/forgot-password-request",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        kullaniciAdi,
+        ...(trimmedContact ? { iletisimBilgisi: trimmedContact } : {}),
+      }),
+    }
+  );
+}

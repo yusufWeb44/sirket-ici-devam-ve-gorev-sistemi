@@ -17,6 +17,7 @@ import {
 } from "../domain/enums";
 import { DevamKaydiServisi, SistemAyarlariVerisi } from "../domain/DevamKaydi";
 import { AylikMaliOzetServisi, DuzeltmeTalebiServisi } from "../domain/AylikMaliOzet";
+import { Kullanici } from "../domain/Kullanici";
 
 const evaluateCorrectionSchema = z.object({
   onay: z.boolean(),
@@ -51,6 +52,12 @@ const createUserSchema = z.object({
   departmanId: z.coerce.number().int().positive().nullable().optional(),
   unvan: z.string().trim().optional(),
   temelUcret: z.coerce.number().min(0).default(40000),
+});
+
+const resetUserPasswordSchema = z.object({
+  yeniSifre: z
+    .string({ required_error: "Yeni şifre girilmelidir.", invalid_type_error: "Yeni şifre metin olmalıdır." })
+    .min(6, "Yeni şifre en az 6 karakter olmalıdır."),
 });
 
 const settingsSchema = z.object({
@@ -945,6 +952,63 @@ export async function updateUserRole(req: Request, res: Response, next: NextFunc
     res.json({
       success: true,
       message: `${guncel.ad} ${guncel.soyad} rolu ${rol} olarak guncellendi.`,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// UC-01 / IK-01 / IK-02: Sistem Yoneticisi kullanici sifresini sifirlar ve denetim izi kaydi olusturur.
+export async function resetUserPassword(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const kullaniciId = Number(req.params.id);
+    if (!Number.isInteger(kullaniciId) || kullaniciId <= 0) {
+      throw new KuralIhlaliHatasi("DOGRULAMA", "Geçersiz kullanıcı kimliği.", 400);
+    }
+
+    const { yeniSifre } = resetUserPasswordSchema.parse(req.body);
+    Kullanici.yeniSifreGecerliMi(yeniSifre);
+
+    const hedefKullanici = await prisma.kullanici.findUnique({ where: { kullaniciId } });
+    if (!hedefKullanici) {
+      throw new KuralIhlaliHatasi("VERITABANI", "Kullanıcı bulunamadı.", 404);
+    }
+
+    const yeniHash = await bcrypt.hash(yeniSifre, 10);
+    const sunucu = DevamKaydiServisi.sunucuZamaniGetir("Europe/Istanbul");
+
+    await prisma.$transaction([
+      prisma.kullanici.update({
+        where: { kullaniciId },
+        data: { sifreHash: yeniHash },
+      }),
+      prisma.islemGecmisiLog.create({
+        data: {
+          islemYapanKullaniciId: req.user!.kullaniciId,
+          islemTuru: "SIFRE_SIFIRLAMA",
+          hedefKayitId: kullaniciId,
+          eskiDeger: "********",
+          yeniDeger: "Şifre sıfırlandı",
+          gerekce: `Sistem yöneticisi kullanıcı şifresini sıfırladı: @${hedefKullanici.kullaniciAdi}`,
+          islemZamani: sunucu.instant,
+        },
+      }),
+      prisma.bildirim.create({
+        data: {
+          aliciKullaniciId: kullaniciId,
+          baslik: "Geçici Şifre Tanımlandı",
+          mesaj:
+            "Şifreniz sistem yöneticisi tarafından varsayılan/geçici bir şifre ile değiştirildi. Güvenliğiniz için lütfen kendi özel şifrenizi belirleyip güncelleyin.",
+          tur: BildirimTuru.DUZELTME_SONUCU,
+          ilgiliKayitId: kullaniciId,
+          olusturmaZamani: sunucu.instant,
+        },
+      }),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      message: "Kullanıcı şifresi başarıyla sıfırlandı.",
     });
   } catch (err) {
     next(err);

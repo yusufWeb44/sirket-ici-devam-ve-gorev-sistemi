@@ -2,42 +2,89 @@
 // Youssef AYOUBI - 230404906 (Devam, Izin, Gorev ve Talep Durum Etiketleri)
 import React from "react";
 
-const STATUS_STYLES: Record<string, string> = {
-  // DevamDurumu (IK-13: Asiri Gec siyah gosterilir)
-  ERKEN: "bg-emerald-100 text-emerald-800 border-emerald-200",
-  ZAMANINDA: "bg-sky-100 text-sky-800 border-sky-200",
-  GEC: "bg-rose-100 text-rose-800 border-rose-200",
-  ASIRI_GEC: "bg-slate-900 text-white border-slate-900",
-  DEVAMSIZ: "bg-red-100 text-red-900 border-red-300",
+interface BadgeStyle {
+  pill: string;
+  dot: string;
+}
+
+const GREEN_BADGE: BadgeStyle = {
+  pill: "bg-[#E7F7EE] text-[#126348]",
+  dot: "bg-[#126348]",
+};
+
+const RED_BADGE: BadgeStyle = {
+  pill: "bg-[#FFEDF0] text-[#9B3041]",
+  dot: "bg-[#9B3041]",
+};
+
+const PENDING_BADGE: BadgeStyle = {
+  pill: "bg-[#FFF3DB] text-[#855000]",
+  dot: "bg-[#855000]",
+};
+
+const SEVERE_BADGE: BadgeStyle = {
+  pill: "bg-[#172347] text-white",
+  dot: "bg-white",
+};
+
+const ACTIVE_INFO_BADGE: BadgeStyle = {
+  pill: "bg-[#EEF2FF] text-[#2940C4]",
+  dot: "bg-[#354FDE]",
+};
+
+const NEUTRAL_BADGE: BadgeStyle = {
+  pill: "bg-[#F1F4FA] text-[#4C5C7B]",
+  dot: "bg-[#6B7B9C]",
+};
+
+const STATUS_STYLES: Record<string, BadgeStyle> = {
+  // DevamDurumu & Puanlar (IK-13: ASIRI_GEC -> #172347 zemin, beyaz metin)
+  ERKEN: GREEN_BADGE,
+  ERKEN_GIRIS: GREEN_BADGE,
+  ZAMANINDA: GREEN_BADGE,
+  NORMAL: GREEN_BADGE,
+  YESIL_PUAN: GREEN_BADGE,
+  GEC: RED_BADGE,
+  GEC_GIRIS: RED_BADGE,
+  KIRMIZI_PUAN: RED_BADGE,
+  ASIRI_GEC: SEVERE_BADGE,
+  DEVAMSIZ: RED_BADGE,
 
   // IzinDurumu & TalepDurumu
-  BEKLIYOR: "bg-amber-100 text-amber-800 border-amber-200",
-  ONAYLANDI: "bg-emerald-100 text-emerald-800 border-emerald-200",
-  REDDEDILDI: "bg-rose-100 text-rose-800 border-rose-200",
-  IPTAL_EDILDI: "bg-slate-100 text-slate-600 border-slate-200",
+  BEKLIYOR: PENDING_BADGE,
+  BEKLEMEDE: PENDING_BADGE,
+  ONAYLANDI: GREEN_BADGE,
+  REDDEDILDI: RED_BADGE,
+  IPTAL_EDILDI: NEUTRAL_BADGE,
 
   // GorevDurumu
-  YENI: "bg-slate-100 text-slate-700 border-slate-300",
-  ATANDI: "bg-indigo-100 text-indigo-800 border-indigo-200",
-  DEVAM_EDIYOR: "bg-blue-100 text-blue-800 border-blue-200",
-  INCELEME_BEKLIYOR: "bg-amber-100 text-amber-800 border-amber-200",
-  DUZELTME_ISTENDI: "bg-orange-100 text-orange-800 border-orange-200",
-  TAMAMLANDI: "bg-emerald-100 text-emerald-800 border-emerald-200",
+  YENI: NEUTRAL_BADGE,
+  ATANDI: ACTIVE_INFO_BADGE,
+  DEVAM_EDIYOR: ACTIVE_INFO_BADGE,
+  INCELEME_BEKLIYOR: PENDING_BADGE,
+  DUZELTME_ISTENDI: PENDING_BADGE,
+  TAMAMLANDI: GREEN_BADGE,
 
   // Oncelik
-  DUSUK: "bg-slate-100 text-slate-700 border-slate-200",
-  ORTA: "bg-sky-100 text-sky-800 border-sky-200",
-  YUKSEK: "bg-orange-100 text-orange-800 border-orange-200",
-  ACIL: "bg-rose-600 text-white border-rose-700",
+  DUSUK: NEUTRAL_BADGE,
+  ORTA: PENDING_BADGE,
+  YUKSEK: RED_BADGE,
+  ACIL: RED_BADGE,
 };
 
 const LABELS: Record<string, string> = {
   ERKEN: "Erken",
+  ERKEN_GIRIS: "Erken Giriş",
   ZAMANINDA: "Zamanında",
+  NORMAL: "Normal",
+  YESIL_PUAN: "Yeşil Puan",
   GEC: "Geç",
+  GEC_GIRIS: "Geç Giriş",
+  KIRMIZI_PUAN: "Kırmızı Puan",
   ASIRI_GEC: "Aşırı Geç",
   DEVAMSIZ: "Devamsız",
   BEKLIYOR: "Bekliyor",
+  BEKLEMEDE: "Beklemede",
   ONAYLANDI: "Onaylandı",
   REDDEDILDI: "Reddedildi",
   IPTAL_EDILDI: "İptal Edildi",
@@ -54,12 +101,15 @@ const LABELS: Record<string, string> = {
 };
 
 export function StatusBadge({ value }: { value: string }) {
-  const style = STATUS_STYLES[value] ?? "bg-slate-100 text-slate-700 border-slate-200";
+  const token = STATUS_STYLES[value] ?? NEUTRAL_BADGE;
   const label = LABELS[value] ?? value;
 
   return (
-    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${style}`}>
-      {label}
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-medium ${token.pill}`}
+    >
+      <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${token.dot}`} />
+      <span>{label}</span>
     </span>
   );
 }
