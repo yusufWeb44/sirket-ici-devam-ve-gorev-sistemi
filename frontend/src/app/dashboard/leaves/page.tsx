@@ -26,6 +26,13 @@ export default function LeavesPage() {
 
   const isManagerOrAdmin =
     user?.rol === Rol.DEPARTMAN_YONETICISI || user?.rol === Rol.SISTEM_YONETICISI;
+  const isAciklamaZorunlu = izinTuru === IzinTuru.SAGLIK || izinTuru === IzinTuru.MAZERET;
+  const aciklamaPlaceholder =
+    izinTuru === IzinTuru.SAGLIK
+      ? "Rapor numarası veya sağlık açıklaması zorunludur"
+      : izinTuru === IzinTuru.MAZERET
+        ? "Mazeret gerekçesini yazınız"
+        : "İzin nedeni (İsteğe bağlı)";
 
   const ownLeaves = myLeaves.filter((izin) => izin.calisanId === user?.kullaniciId);
 
@@ -60,11 +67,24 @@ export default function LeavesPage() {
   const handleCreateLeave = async (e: React.FormEvent) => {
     e.preventDefault();
     setAlert(null);
+    const trimmedAciklama = aciklama.trim();
+    if (isAciklamaZorunlu && trimmedAciklama.length < 3) {
+      setAlert({
+        type: "error",
+        rule: "IK-08",
+        message:
+          izinTuru === IzinTuru.SAGLIK
+            ? "Rapor / sağlık izni için rapor numarası veya sağlık açıklaması zorunludur (en az 3 karakter)."
+            : "Mazeret izni için mazeret gerekçesi zorunludur (en az 3 karakter).",
+      });
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await apiRequest<{ success: boolean; message: string }>("/leaves", {
         method: "POST",
-        body: JSON.stringify({ baslangicTarihi, bitisTarihi, izinTuru, aciklama }),
+        body: JSON.stringify({ baslangicTarihi, bitisTarihi, izinTuru, aciklama: trimmedAciklama }),
       });
       setAlert({ type: "success", rule: "IK-08", message: res.message });
       setAciklama("");
@@ -153,24 +173,42 @@ export default function LeavesPage() {
             <label className="mb-1 block text-xs font-semibold text-slate-600">İzin Türü</label>
             <select
               value={izinTuru}
-              onChange={(e) => setIzinTuru(e.target.value as IzinTuru)}
+              onChange={(e) => {
+                setIzinTuru(e.target.value as IzinTuru);
+                setAlert((prev) => (prev?.type === "error" && prev.rule === "IK-08" ? null : prev));
+              }}
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             >
               <option value={IzinTuru.YILLIK}>Yıllık İzin</option>
               <option value={IzinTuru.MAZERET}>Mazeret İzni</option>
-              <option value={IzinTuru.SAGLIK}>Sağlık İzni</option>
+              <option value={IzinTuru.SAGLIK}>Sağlık / Rapor İzni</option>
               <option value={IzinTuru.UCRETSIZ}>Ücretsiz İzin</option>
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">Açıklama</label>
+            <label htmlFor="leave-aciklama" className="mb-1 block text-xs font-semibold text-slate-600">
+              {isAciklamaZorunlu ? (
+                <>
+                  Açıklama <span className="text-rose-600">*</span>
+                </>
+              ) : (
+                "Açıklama"
+              )}
+            </label>
             <input
+              id="leave-aciklama"
               type="text"
               value={aciklama}
               onChange={(e) => setAciklama(e.target.value)}
-              placeholder="İzin nedeni"
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              placeholder={aciklamaPlaceholder}
+              required={isAciklamaZorunlu}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-brand-700 focus:outline-none"
             />
+            {isAciklamaZorunlu && (
+              <p className="mt-1 text-[11px] text-amber-700">
+                Rapor / mazeret izinleri için en az 3 karakter açıklama zorunludur.
+              </p>
+            )}
           </div>
         </div>
 

@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Award,
+  Calendar,
   CheckCircle2,
   Clock,
   Crosshair,
@@ -61,6 +62,7 @@ export default function AttendancePage() {
   const [loadingGps, setLoadingGps] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [corrSubmitting, setCorrSubmitting] = useState(false);
+  const [seciliDonem, setSeciliDonem] = useState("");
   const [alert, setAlert] = useState<AlertState | null>(null);
 
   // IK-07 Duzeltme Talebi Formu
@@ -109,6 +111,7 @@ export default function AttendancePage() {
       setData(attRes);
       setTalepler(corrRes.talepler);
       setDuzTarih((prev) => prev || attRes.sunucuTarihi);
+      setSeciliDonem((prev) => prev || attRes.sunucuTarihi.slice(0, 7));
       evaluateCoordinates(enlem, boylam, dogrulukPayi, attRes);
     } catch (err) {
       setAlert(toAlertError(err));
@@ -242,13 +245,36 @@ export default function AttendancePage() {
     });
   };
 
-  const summaryStats = useMemo(() => {
+  const aktifAy = data?.sunucuTarihi ? data.sunucuTarihi.slice(0, 7) : "";
+  const activePeriod = seciliDonem || aktifAy || "TUMU";
+
+  const donemSecenekleri = useMemo(() => {
+    const months = new Set<string>();
+    if (aktifAy) {
+      months.add(aktifAy);
+    }
+    for (const k of data?.kayitlar ?? []) {
+      if (k.tarih && k.tarih.length >= 7) {
+        months.add(k.tarih.slice(0, 7));
+      }
+    }
+    return Array.from(months).sort((a, b) => b.localeCompare(a));
+  }, [aktifAy, data?.kayitlar]);
+
+  const filteredPeriodRecords = useMemo(() => {
     const kayitlar = data?.kayitlar ?? [];
+    if (!activePeriod || activePeriod === "TUMU") {
+      return kayitlar;
+    }
+    return kayitlar.filter((k) => k.tarih.slice(0, 7) === activePeriod);
+  }, [activePeriod, data?.kayitlar]);
+
+  const summaryStats = useMemo(() => {
     let toplamYesil = 0;
     let toplamKirmizi = 0;
     let fazlaMesaiDakika = 0;
 
-    for (const k of kayitlar) {
+    for (const k of filteredPeriodRecords) {
       toplamYesil += k.kesinlesenYesilPuan || 0;
       toplamKirmizi += k.kirmiziPuan || 0;
       if (k.girisZamani && k.cikisZamani) {
@@ -271,7 +297,7 @@ export default function AttendancePage() {
       toplamYesil,
       toplamKirmizi,
     };
-  }, [data?.kayitlar]);
+  }, [filteredPeriodRecords]);
 
   const puanHareketleri = useMemo(() => {
     const kayitlar = data?.kayitlar ?? [];
@@ -287,22 +313,48 @@ export default function AttendancePage() {
   }, [data?.kayitlar]);
 
   const yaricap = data?.ayarlar.kabulYaricapiMetre ?? 50;
+  const isAllTimePeriod = activePeriod === "TUMU";
 
   return (
-    <div className="space-y-6 bg-[#F8FAFC] p-1">
-      {/* Başlık ve Günlük Durum Özeti */}
+    <div className="space-y-6">
+      {/* Başlık ve Günlük Durum Özeti + Dönem Seçimi */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Mesai ve Puanlarım</h2>
-          <p className="text-sm text-slate-500">
+          <h2 className="text-xl font-bold text-[#172347]">Mesai ve Puanlarım</h2>
+          <p className="text-sm text-[#5B6B8C]">
             Ofis Konum Doğrulamalı Giriş/Çıkış (50m) • Saat Dilimi: {data?.ayarlar.zamanDilimi ?? "Europe/Istanbul"}
           </p>
         </div>
         {data && (
-          <div className="rounded-xl border border-slate-200/80 bg-white px-3.5 py-2 text-xs text-slate-600 shadow-xs">
-            <span className="font-semibold text-slate-800">Bugün:</span> {data.sunucuTarihi} •{" "}
-            <span className="font-semibold text-slate-800">Planlanan:</span> {data.ayarlar.mesaiBaslangic} -{" "}
-            {data.ayarlar.mesaiBitis}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="rounded-[11px] border border-[#E0E7F2] bg-white px-3.5 py-2 text-[12px] text-[#5B6B8C]">
+              <span className="font-semibold text-[#172347]">Bugün:</span>{" "}
+              <span className="tabular-nums">{data.sunucuTarihi}</span> •{" "}
+              <span className="font-semibold text-[#172347]">Planlanan:</span>{" "}
+              <span className="tabular-nums">
+                {data.ayarlar.mesaiBaslangic} - {data.ayarlar.mesaiBitis}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 rounded-[11px] border border-[#E0E7F2] bg-white px-3 py-1.5">
+              <Calendar size={14} strokeWidth={1.5} className="shrink-0 text-[#354FDE]" />
+              <label htmlFor="donem-secimi" className="text-[11px] font-semibold text-[#5B6B8C]">
+                Dönem:
+              </label>
+              <select
+                id="donem-secimi"
+                value={activePeriod}
+                onChange={(e) => setSeciliDonem(e.target.value)}
+                className="cursor-pointer bg-transparent text-[12px] font-semibold tabular-nums text-[#172347] focus:outline-none"
+              >
+                {donemSecenekleri.map((month) => (
+                  <option key={month} value={month}>
+                    {month === aktifAy ? `Bu Ay (${month})` : month}
+                  </option>
+                ))}
+                <option value="TUMU">Tüm Zamanlar</option>
+              </select>
+            </div>
           </div>
         )}
       </div>
@@ -310,32 +362,54 @@ export default function AttendancePage() {
       <AlertBanner alert={alert} onClose={() => setAlert(null)} />
 
       {/* 3 Özet Kart: Fazla Mesai, Yeşil Puan, Kırmızı Puan */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-[11px] border border-[#E0E7F2] bg-white p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Fazla mesai</span>
-            <Clock className="h-4 w-4 text-[#2563EB]" />
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-[#5B6B8C]">
+              Fazla mesai
+            </span>
+            <Clock size={16} strokeWidth={1.5} className="text-[#354FDE]" />
           </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900">{summaryStats.fazlaMesaiLabel}</p>
-          <p className="mt-1 text-xs text-slate-400">Kayıtlı giriş/çıkış toplamı</p>
+          <p className="mt-2.5 text-[24px] font-semibold leading-none tabular-nums text-[#172347]">
+            {summaryStats.fazlaMesaiLabel}
+          </p>
+          <p className="mt-2 text-[11px] text-[#5B6B8C]">
+            {isAllTimePeriod ? "Tüm kayıtlar toplamı" : `${activePeriod} dönemi toplamı`}
+          </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+        <div className="rounded-[11px] border border-[#E0E7F2] bg-white p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Yeşil puan</span>
-            <Award className="h-4 w-4 text-emerald-600" />
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-[#5B6B8C]">
+              Yeşil puan
+            </span>
+            <Award size={16} strokeWidth={1.5} className="text-[#126348]" />
           </div>
-          <p className="mt-2 text-2xl font-bold text-emerald-700">{summaryStats.toplamYesil}</p>
-          <p className="mt-1 text-xs text-slate-400">Kesinleşmiş olumlu puan</p>
+          <p className="mt-2.5 text-[24px] font-semibold leading-none tabular-nums text-[#126348]">
+            {summaryStats.toplamYesil}
+          </p>
+          <p className="mt-2 text-[11px] text-[#5B6B8C]">
+            {isAllTimePeriod
+              ? "Tüm kayıtlar kesinleşen puan"
+              : `${activePeriod} dönemi kesinleşen puan`}
+          </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+        <div className="rounded-[11px] border border-[#E0E7F2] bg-white p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Kırmızı puan</span>
-            <AlertTriangle className="h-4 w-4 text-rose-600" />
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-[#5B6B8C]">
+              Kırmızı puan
+            </span>
+            <AlertTriangle size={16} strokeWidth={1.5} className="text-[#9B3041]" />
           </div>
-          <p className="mt-2 text-2xl font-bold text-rose-700">{summaryStats.toplamKirmizi}</p>
-          <p className="mt-1 text-xs text-slate-400">Geç giriş kesinti puanı</p>
+          <p className="mt-2.5 text-[24px] font-semibold leading-none tabular-nums text-[#9B3041]">
+            {summaryStats.toplamKirmizi}
+          </p>
+          <p className="mt-2 text-[11px] text-[#5B6B8C]">
+            {isAllTimePeriod
+              ? "Tüm kayıtlar kesinti puanı"
+              : `${activePeriod} dönemi kesinti puanı`}
+          </p>
         </div>
       </div>
 
