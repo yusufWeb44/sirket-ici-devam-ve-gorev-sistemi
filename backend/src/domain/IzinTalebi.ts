@@ -1,5 +1,5 @@
 // Adnan Dervis - 230404935 (IzinTalebi Domain Sinifi ve IK-08, IK-09, IK-10 Kurallari)
-import { IzinDurumu, KuralIhlaliHatasi, Rol } from "./enums";
+import { IzinDurumu, IzinTuru, KuralIhlaliHatasi, Rol } from "./enums";
 
 export interface IzinAraligiVerisi {
   izinId: number;
@@ -14,6 +14,20 @@ export class IzinTalebiServisi {
   public static gunSayisiHesapla(baslangic: Date, bitis: Date): number {
     const msPerDay = 24 * 60 * 60 * 1000;
     return Math.round((bitis.getTime() - baslangic.getTime()) / msPerDay) + 1;
+  }
+
+  // IK-08: Saglik (rapor) ve mazeret izinleri icin en az 3 karakterlik aciklama/rapor bilgisi zorunludur.
+  public static aciklamaKurallariniDogrula(izinTuru: IzinTuru, aciklama?: string | null): void {
+    if (izinTuru === IzinTuru.SAGLIK || izinTuru === IzinTuru.MAZERET) {
+      const temiz = (aciklama ?? "").trim();
+      if (temiz.length < 3) {
+        throw new KuralIhlaliHatasi(
+          "IK-08",
+          "Rapor ve mazeret izinleri için açıklama / rapor bilgisi zorunludur (en az 3 karakter).",
+          400
+        );
+      }
+    }
   }
 
   // IK-08: Bitis tarihi baslangictan once olamaz ve aktif/onayli izinlerle cakisamaz.

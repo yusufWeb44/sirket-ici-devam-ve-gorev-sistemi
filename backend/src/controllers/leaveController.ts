@@ -10,7 +10,7 @@ const createLeaveSchema = z.object({
   baslangicTarihi: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Baslangic tarihi YYYY-AA-GG formatinda olmalidir."),
   bitisTarihi: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Bitis tarihi YYYY-AA-GG formatinda olmalidir."),
   izinTuru: z.nativeEnum(IzinTuru),
-  aciklama: z.string().trim().optional(),
+  aciklama: z.string().trim().nullable().optional(),
 });
 
 const evaluateLeaveSchema = z.object({
@@ -30,6 +30,7 @@ function parseDateOnly(dateStr: string): Date {
 export async function createLeave(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const parsed = createLeaveSchema.parse(req.body);
+    IzinTalebiServisi.aciklamaKurallariniDogrula(parsed.izinTuru, parsed.aciklama);
     const baslangic = parseDateOnly(parsed.baslangicTarihi);
     const bitis = parseDateOnly(parsed.bitisTarihi);
 
