@@ -84,6 +84,7 @@ export default function TasksPage() {
     }
   };
 
+  // İK-11: Görev yalnızca hedef departmandaki aktif çalışana atanabilir.
   const handleAssign = async (gorevId: number) => {
     setAlert(null);
     const calisanId = Number(secilenAtama[gorevId]);
@@ -107,6 +108,7 @@ export default function TasksPage() {
     }
   };
 
+  // İK-12: Çalışan görevi doğrudan TAMAMLANDI yapamaz; inceleme sürecine gönderir.
   const handleStatusChange = async (gorevId: number, yeniDurum: GorevDurumu) => {
     setAlert(null);
     setBusyTaskId(gorevId);
@@ -130,6 +132,7 @@ export default function TasksPage() {
     }
   };
 
+  // İK-12: Yalnızca inceleme sorumlusu görevi onaylar veya zorunlu gerekçe ile düzeltme ister.
   const handleReview = async (gorevId: number, onaylandiMi: boolean, reason?: string) => {
     setAlert(null);
     setBusyTaskId(gorevId);

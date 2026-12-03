@@ -73,6 +73,7 @@ export default function AttendancePage() {
   const hasCheckedIn = Boolean(data?.bugunkuKayit?.girisZamani);
   const hasCheckedOut = Boolean(data?.bugunkuKayit?.cikisZamani);
 
+  // İK-03: Haversine ofis yarıçapı ve GPS doğruluk payı (belirsizlik) ön kontrolü.
   const evaluateCoordinates = useCallback(
     (latStr: string, lonStr: string, accStr: string, currentData: AttendanceResponse | null) => {
       if (locationState === "permission_denied") return;
@@ -168,6 +169,7 @@ export default function AttendancePage() {
     );
   };
 
+  // İK-03, İK-04, İK-05, İK-10, İK-13: Ofis konumu, sunucu saati ve günde tek giriş kuralları ile işe giriş.
   const handleCheckIn = async () => {
     if (submitting || hasCheckedIn) return;
     setAlert(null);
@@ -190,6 +192,7 @@ export default function AttendancePage() {
     }
   };
 
+  // İK-03, İK-04, İK-05: Ofis konumu, sunucu saati ve günde tek çıkış kuralları ile işe çıkış.
   const handleCheckOut = async () => {
     if (submitting || !hasCheckedIn || hasCheckedOut) return;
     setAlert(null);
@@ -212,6 +215,7 @@ export default function AttendancePage() {
     }
   };
 
+  // İK-07: Çalışan gerekçeli devam düzeltme talebini Sistem Yöneticisi onayına gönderir.
   const handleCorrectionSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (corrSubmitting) return;
@@ -269,6 +273,7 @@ export default function AttendancePage() {
     return kayitlar.filter((k) => k.tarih.slice(0, 7) === activePeriod);
   }, [activePeriod, data?.kayitlar]);
 
+  // İK-13 & İK-14: Seçili döneme göre kesinleşen yeşil puan, kırmızı puan ve fazla mesai özeti.
   const summaryStats = useMemo(() => {
     let toplamYesil = 0;
     let toplamKirmizi = 0;

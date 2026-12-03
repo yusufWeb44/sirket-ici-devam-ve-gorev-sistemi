@@ -64,6 +64,7 @@ export default function LeavesPage() {
     loadLeaves();
   }, [loadLeaves]);
 
+  // İK-08: Sağlık/Rapor ve Mazeret izinlerinde zorunlu açıklama, tarih aralığı ve çakışma kontrolü.
   const handleCreateLeave = async (e: React.FormEvent) => {
     e.preventDefault();
     setAlert(null);
@@ -96,6 +97,7 @@ export default function LeavesPage() {
     }
   };
 
+  // İK-10: Bekleyen izin çalışan tarafından, onaylı izin ise yetkili yönetici onayı ile iptal edilir.
   const handleCancelLeave = async (izinId: number) => {
     setAlert(null);
     setBusyLeaveId(izinId);
@@ -112,6 +114,7 @@ export default function LeavesPage() {
     }
   };
 
+  // İK-09: Kendi iznini onaylama engeli ve red durumunda zorunlu ret gerekçesi kontrolü.
   const handleEvaluate = async (izinId: number, onaylandiMi: boolean, reason?: string) => {
     setAlert(null);
     setBusyLeaveId(izinId);

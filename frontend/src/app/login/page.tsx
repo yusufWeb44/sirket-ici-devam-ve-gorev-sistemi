@@ -62,6 +62,7 @@ export default function LoginPage() {
     { scope: containerRef }
   );
 
+  // İK-01: Kullanıcı adı, şifre ve hesap aktiflik doğrulaması sunucuda kontrol edilir.
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAlert(null);
@@ -112,6 +113,7 @@ export default function LoginPage() {
     });
   };
 
+  // İK-01: Oturum açamayan kullanıcının şifre sıfırlama talebi Sistem Yöneticilerine iletilir.
   const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAlert(null);

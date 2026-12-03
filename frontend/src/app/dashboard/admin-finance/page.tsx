@@ -359,6 +359,7 @@ export default function AdminFinancePage() {
     [corrections, selectedCorrectionId]
   );
 
+  // İK-14: Aylık mali özet yalnızca İK ve Hesap Sorumlusu tarafından kilitlenir ve sonradan değiştirilemez.
   const handleLockFinance = async () => {
     if (busyAction === "lock-fin") return;
     setAlert(null);
@@ -381,6 +382,7 @@ export default function AdminFinancePage() {
     }
   };
 
+  // İK-07: Devam düzeltme kararı zorunlu gerekçe ile kaydedilir ve denetim izine işlenir.
   const handleEvaluateCorrection = async () => {
     if (!corrModal || busyAction === "corr-eval") return;
     setAlert(null);
@@ -411,6 +413,7 @@ export default function AdminFinancePage() {
     }
   };
 
+  // İK-13: Erken giriş aday yeşil puanı yalnızca Sistem Yöneticisi onayı ile kesinleşir.
   const handleEarlyDecision = async (kayitId: number, onay: boolean) => {
     if (busyAction === `early-${kayitId}`) return;
     setAlert(null);
@@ -435,6 +438,7 @@ export default function AdminFinancePage() {
     }
   };
 
+  // İK-06: Çalışma gününde girişi ve onaylı izni olmayan aktif çalışanlar DEVAMSIZ işaretlenir.
   const handleMarkAbsent = async () => {
     if (busyAction === "mark-absent") return;
     setAlert(null);
@@ -484,6 +488,7 @@ export default function AdminFinancePage() {
     }
   };
 
+  // İK-01: Pasif yapılan kullanıcılar sisteme giriş yapamaz; Sistem Yöneticisi kendi hesabını pasife alamaz.
   const handleToggleUserStatus = async (kullaniciId: number, aktifMi: boolean) => {
     if (busyAction === `status-${kullaniciId}`) return;
     setAlert(null);
@@ -502,6 +507,7 @@ export default function AdminFinancePage() {
     }
   };
 
+  // İK-02: Rol yetkisi değişikliği yalnızca Sistem Yöneticisi tarafından yapılır ve loglanır.
   const handleRoleChange = async (kullaniciId: number, rol: Rol) => {
     if (busyAction === `role-${kullaniciId}`) return;
     setAlert(null);
@@ -563,6 +569,7 @@ export default function AdminFinancePage() {
     }
   };
 
+  // İK-01 & İK-02: Sistem Yöneticisi geçici şifre tanımlar, kullanıcıya güvenlik bildirimi ve denetim logu oluşturur.
   const handleResetUserPassword = async (e: React.FormEvent, kullaniciId: number) => {
     e.preventDefault();
     if (busyAction === `reset-pw-${kullaniciId}`) return;
