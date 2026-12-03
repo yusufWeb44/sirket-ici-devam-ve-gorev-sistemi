@@ -22,9 +22,19 @@ const PENDING_BADGE: BadgeStyle = {
   dot: "bg-[#855000]",
 };
 
+const LATE_BADGE: BadgeStyle = {
+  pill: "border border-amber-200 bg-amber-50 text-amber-700",
+  dot: "bg-amber-600",
+};
+
 const SEVERE_BADGE: BadgeStyle = {
-  pill: "bg-[#172347] text-white",
-  dot: "bg-white",
+  pill: "border border-orange-300 bg-orange-100 text-orange-800",
+  dot: "bg-orange-600",
+};
+
+const ABSENT_BADGE: BadgeStyle = {
+  pill: "border border-red-200 bg-red-100 text-red-800",
+  dot: "bg-red-600",
 };
 
 const ACTIVE_INFO_BADGE: BadgeStyle = {
@@ -38,17 +48,17 @@ const NEUTRAL_BADGE: BadgeStyle = {
 };
 
 const STATUS_STYLES: Record<string, BadgeStyle> = {
-  // DevamDurumu & Puanlar (IK-13: ASIRI_GEC -> #172347 zemin, beyaz metin)
+  // İK-13: DevamDurumu ve Puanlar (GEC: amber, ASIRI_GEC: yüksek şiddetli turuncu uyarı, DEVAMSIZ: kırmızı)
   ERKEN: GREEN_BADGE,
   ERKEN_GIRIS: GREEN_BADGE,
   ZAMANINDA: GREEN_BADGE,
   NORMAL: GREEN_BADGE,
   YESIL_PUAN: GREEN_BADGE,
-  GEC: RED_BADGE,
-  GEC_GIRIS: RED_BADGE,
+  GEC: LATE_BADGE,
+  GEC_GIRIS: LATE_BADGE,
   KIRMIZI_PUAN: RED_BADGE,
   ASIRI_GEC: SEVERE_BADGE,
-  DEVAMSIZ: RED_BADGE,
+  DEVAMSIZ: ABSENT_BADGE,
 
   // IzinDurumu & TalepDurumu
   BEKLIYOR: PENDING_BADGE,

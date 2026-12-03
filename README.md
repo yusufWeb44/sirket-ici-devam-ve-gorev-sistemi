@@ -1,167 +1,154 @@
 # Şirket İçi Devam Takibi ve Görev Yönetimi Sistemi
 
-*(In-House Attendance Tracking and Task Management System)*
+Ayrık (decoupled) tam yığın (full-stack) mimariye sahip (`backend/` + `frontend/`, Docker gerektirmez), **14 iş kuralının tamamını (`İK-01`–`İK-14`)** ve **10 kullanım senaryosunu (`UC-01`–`UC-10`)** uçtan uca uygulayan web tabanlı devam ve görev yönetim sistemidir.
 
-Decoupled full-stack monorepo (`backend/` + `frontend/`, no Docker) implementing all 14 business rules (**`İK-01`–`İK-14`**) and 10 use cases (**`UC-01`–`UC-10`**) with PostgreSQL + Prisma ORM, Express + TypeScript, and Next.js App Router + Tailwind CSS.
-
-The original university Java OOP reference codebase and Vize design documents are preserved under `java-reference/` and `docs/`.
+> **Not:** Vize aşamasında geliştirilen orijinal Java OOP referans kodları `java-reference/` klasöründe, vize tasarım diyagramları ve raporları ise `docs/` klasöründe korunmuştur.
 
 ---
 
-## 1. Tech Stack & Architecture / Teknolojiler ve Mimari
+## 1. Kullanılan Teknolojiler ve Mimari
 
-- **Backend (`backend/`, Port `5000`):** Node.js (`>= 20`), Express `4.21`, TypeScript `5.8`, Prisma ORM `6.10`, PostgreSQL (`>= 14`), `jsonwebtoken`, `bcryptjs`, `zod`
-- **Frontend (`frontend/`, Port `3000`):** Next.js `15.3` (App Router), React `19`, TypeScript `5.8`, Tailwind CSS `3.4`, `lucide-react`, `gsap`
+- **Backend (`backend/`, Port: `5000`):** Node.js (>= 20), Express 4.21, TypeScript 5.8, Prisma ORM 6.10, PostgreSQL (>= 14), `jsonwebtoken`, `bcryptjs`, `zod`
+- **Frontend (`frontend/`, Port: `3000`):** Next.js 15.3 (App Router), React 19, TypeScript 5.8, Tailwind CSS 3.4, `lucide-react`, `gsap`
 
 ```text
 sirket-ici-devam-ve-gorev-sistemi/
 ├── backend/                  # Node.js + Express + TypeScript + Prisma ORM (Port 5000)
 │   ├── prisma/
-│   │   ├── schema.prisma     # 9 Enums + 11 Models (PostgreSQL)
-│   │   └── seed.ts           # Idempotent demo dataset (Europe/Istanbul defaults)
+│   │   ├── schema.prisma     # 9 Enum + 11 Tablo Modeli (PostgreSQL)
+│   │   └── seed.ts           # Varsayılan demo verileri ve sistem ayarları (Europe/Istanbul)
 │   ├── scripts/
-│   │   └── verify-all.ts     # 87 automated end-to-end integration tests
+│   │   └── verify-all.ts     # 87 adet otomatik uçtan uca entegrasyon testi
 │   └── src/
-│       ├── config/           # Prisma client instance
-│       ├── domain/           # Domain entities & business rule validators (İK-01..İK-14)
-│       ├── middlewares/      # JWT auth, RBAC guards, structured İK error handler
-│       ├── controllers/      # Auth, Attendance, Leave, Task, Admin/Finance handlers
-│       ├── routes/           # REST API routes under /api
-│       └── server.ts         # Express app entry point
+│       ├── config/           # Prisma istemci yapılandırması
+│       ├── domain/           # Alan sınıfları ve iş kuralı doğrulayıcıları (İK-01..İK-14)
+│       ├── middlewares/      # JWT kimlik doğrulama, RBAC yetki kontrolleri ve İK hata yakalayıcı
+│       ├── controllers/      # Kimlik doğrulama, Devam, İzin, Görev ve Yönetim/Finans denetleyicileri
+│       ├── routes/           # /api altındaki REST API uç noktaları
+│       └── server.ts         # Express sunucu giriş noktası
 ├── frontend/                 # Next.js App Router + TypeScript + Tailwind CSS (Port 3000)
 │   └── src/
 │       ├── app/              # /login, /dashboard, /attendance, /leaves, /tasks, /admin-finance
 │       ├── components/       # AlertBanner, StatusBadge, Sidebar, Topbar
-│       ├── context/          # AuthContext (JWT, notifications & active session state)
-│       ├── services/         # Typed API client with SWR GET caching & invalidation (/api/*)
-│       └── types/            # Domain interfaces & enums
-├── java-reference/           # Preserved original Java OOP implementation
-└── docs/                     # Preserved Vize diagrams and project report
+│       ├── context/          # AuthContext (JWT, bildirimler ve aktif oturum yönetimi)
+│       ├── services/         # SWR önbellek destekli tipli API istemcisi (/api/*)
+│       └── types/            # Alan arayüzleri ve enum tanımları
+├── java-reference/           # Orijinal Java OOP referans uygulaması
+└── docs/                     # Vize tasarım diyagramları ve proje dokümanları
 ```
 
 ---
 
-## 2. Team Attribution / Ekip Görev Dağılımı
+## 2. Ekip Görev Dağılımı ve Kod Sorumluluğu
 
-Every domain model, controller, route, middleware, service, and frontend page/component includes the responsible team member header (`Ad Soyad - Öğrenci No`):
+Projedeki tüm alan modellerinin, denetleyicilerin, ara yazılımların ve arayüz sayfalarının kaynak kodlarında ilgili geliştiricinin `Ad Soyad - Öğrenci No` bilgisi yorum satırı olarak belirtilmiştir:
 
-| Team Member | Student ID | Assigned Modules & Rules |
+| Öğrenci Adı Soyadı | Öğrenci No | Sorumlu Olduğu Modüller, Sınıflar ve Kurallar |
 | :--- | :--- | :--- |
 | **Youssef AYOUBI** | `230404906` | `enums`, `Kullanici`, `Departman`, `Gorev`, `GorevGecmisi`, `Bildirim`, `İK-02`, `İK-11`, `İK-12`, `UC-06`, `UC-07` |
 | **Ahmad Alamin** | `230404933` | `KonumServisi`, `KonumBilgisi`, `DevamKaydi`, `SistemAyarlari`, `İK-01`, `İK-03`–`İK-06`, `İK-13`, `UC-01`, `UC-02`, `UC-03`, `UC-08` |
-| **Adnan Dervis** | `230404935` | `IzinTalebi`, leave creation / mandatory reason / overlap / cancellation / approval flows, `İK-08`–`İK-10`, `UC-04`, `UC-05` |
+| **Adnan Dervis** | `230404935` | `IzinTalebi`, izin oluşturma / zorunlu açıklama / tarih çakışma / iptal / onay akışları, `İK-08`–`İK-10`, `UC-04`, `UC-05` |
 | **Mohamad BIRAHJAKLI** | `230404939` | `DevamDuzeltmeTalebi`, `IslemGecmisiLog`, `AylikMaliOzet`, `IKVeHesapSorumlusu`, `İK-07`, `İK-13`, `İK-14`, `UC-09`, `UC-10` |
 
 ---
 
-## 3. Prerequisites / Gereksinimler
+## 3. Ön Gereksinimler
 
-- **Node.js** `>= 20` (and `npm`)
-- **PostgreSQL** `>= 14` running locally or remotely (e.g., local PostgreSQL or Neon PostgreSQL — no Docker required)
+- **Node.js** `>= 20` ve `npm`
+- **PostgreSQL** `>= 14` (yerel sunucu veya uzak PostgreSQL / Neon PostgreSQL — Docker gerektirmez)
 
 ---
 
-## 4. Environment, Setup & Run Commands / Kurulum ve Çalıştırma
+## 4. Kurulum ve Çalıştırma Adımları
 
-### A. Backend (`backend/`)
+### A. Veritabanı ve Backend Kurulumu (`backend/`)
 
-1. Navigate to `backend` and install dependencies:
+1. Backend klasörüne geçin ve bağımlılıkları yükleyin:
    ```bash
    cd backend
    npm install
    ```
-2. Create `backend/.env` from `backend/.env.example` and configure PostgreSQL and JWT settings:
+2. `backend/.env.example` dosyasını kopyalayarak `backend/.env` dosyasını oluşturun ve veritabanı bağlantı bilgilerinizi girin:
    ```env
    PORT=5000
-   DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/sirket_devam_gorev?schema=public"
+   DATABASE_URL="postgresql://postgres:SIFRENIZ@localhost:5432/sirket_devam_gorev?schema=public"
    JWT_SECRET="sirket-devam-gorev-super-gizli-anahtar-2026"
    JWT_EXPIRES_IN="12h"
    CORS_ORIGIN="http://localhost:3000"
    ```
-3. Generate the Prisma client, push the schema to PostgreSQL, and seed initial demo data:
+3. **Veritabanı Tablolarının Otomatik Oluşturulması ve Başlangıç Verileri (Seed):**
+   Veritabanı tabloları Prisma şeması üzerinden otomatik olarak oluşturulur. Aşağıdaki komutları sırasıyla çalıştırın:
    ```bash
    npx prisma generate
    npx prisma db push
    npx tsx prisma/seed.ts
    ```
-   *(Equivalent npm scripts: `npm run prisma:generate`, `npm run prisma:push`, `npm run prisma:seed`)*
-4. Start the backend server (`http://localhost:5000`):
+4. Backend sunucusunu başlatın (`http://localhost:5000`):
    ```bash
-   # Development
    npm run dev
-
-   # Production build & start
-   npm run build
-   npm start
    ```
-5. Verify TypeScript and run the automated 87-case integration test suite:
+5. TypeScript kontrolü ve 87 maddelik otomatik entegrasyon testlerini çalıştırmak için:
    ```bash
    npx tsc --noEmit
    npx tsx scripts/verify-all.ts
    ```
 
-### B. Frontend (`frontend/`)
+### B. Frontend Kurulumu (`frontend/`)
 
-1. Navigate to `frontend` and install dependencies:
+1. Frontend klasörüne geçin ve bağımlılıkları yükleyin:
    ```bash
    cd frontend
    npm install
    ```
-2. Create `frontend/.env.local` from `frontend/.env.example`:
+2. `frontend/.env.example` dosyasından `frontend/.env.local` dosyasını oluşturun:
    ```env
    NEXT_PUBLIC_API_URL=http://localhost:5000/api
    ```
-3. Start or build the frontend (`http://localhost:3000`):
+3. Frontend uygulamasını başlatın (`http://localhost:3000`):
    ```bash
-   # Development
    npm run dev
-
-   # TypeScript check & production build
-   npx tsc --noEmit
-   npm run build
-   npm start
    ```
 
 ---
 
-## 5. Seeded Demo Accounts & Office Defaults / Demo Hesapları ve GPS Ayarları
+## 5. Demo Hesapları ve Varsayılan Sistem Ayarları
 
-- **Default Password (All Seeded Accounts):** `123456`
+- **Tüm Demo Hesaplarının Ortak Şifresi:** `123456`
 
-| Username (`kullaniciAdi`) | Email (`eposta`) | Role (`Rol`) | Active | Primary Scope |
+| Kullanıcı Adı | E-Posta | Rol | Durum | Yetki ve Test Kapsamı |
 | :--- | :--- | :--- | :--- | :--- |
-| `admin` | `admin@sirket.com` | `SISTEM_YONETICISI` | Yes | Full RBAC, users/roles/departments, admin password resets (`UC-01`/`UC-10`), attendance correction decisions (`İK-07`), early check-in green point approvals (`İK-13`), end-of-day absent marking (`İK-06`), `SistemAyarlari`, audit logs |
-| `yonetici` | `yonetici@sirket.com` | `DEPARTMAN_YONETICISI` | Yes | Department leave approvals & cancellations (`UC-05`), task creation/assignment/review (`UC-06`, `UC-08`), department attendance reports (`UC-09`) |
-| `ik` | `ik@sirket.com` | `IK_HESAP_SORUMLUSU` | Yes | Company-wide attendance & payroll reporting, monthly financial summary generation & period locking (`UC-09` / `İK-14`), audit log review |
-| `calisan` | `calisan@sirket.com` | `CALISAN` | Yes | GPS check-in/out (`UC-02`, `UC-03`), attendance correction requests (`İK-07`), leave creation/cancellation (`UC-04`, `UC-05`), task progress updates (`UC-07`) |
-| `ik_uzmani` | `zeynep@sirket.com` | `CALISAN` | Yes | Employee in `"Insan Kaynaklari ve Finans"` department (tests cross-department task assignment block under **`İK-11`**) |
-| `pasif_calisan` | `pasif@sirket.com` | `CALISAN` | No | Inactive account for testing **`İK-01`** login denial and **`İK-11`** inactive-employee task blocking |
+| `admin` | `admin@sirket.com` | `SISTEM_YONETICISI` | Aktif | Tam RBAC yönetimi, kullanıcı/rol/departman yönetimi, yönetici şifre sıfırlama (`UC-01`/`UC-10`), devam düzeltme onayları (`İK-07`), erken giriş yeşil puan onayları (`İK-13`), gün sonu devamsızlık işleme (`İK-06`), `SistemAyarlari`, işlem logları |
+| `yonetici` | `yonetici@sirket.com` | `DEPARTMAN_YONETICISI` | Aktif | Departman izin onay ve iptalleri (`UC-05`), görev oluşturma/atama/inceleme (`UC-06`, `UC-08`), departman devam raporları (`UC-09`) |
+| `ik` | `ik@sirket.com` | `IK_HESAP_SORUMLUSU` | Aktif | Şirket geneli devam ve bordro raporları, aylık mali özet hesaplama ve dönem kilitleme (`UC-09` / `İK-14`), işlem logları |
+| `calisan` | `calisan@sirket.com` | `CALISAN` | Aktif | GPS konum doğrulamalı giriş/çıkış (`UC-02`, `UC-03`), devam düzeltme talebi (`İK-07`), izin talebi ve iptali (`UC-04`, `UC-05`), görev durumu güncelleme (`UC-07`) |
+| `ik_uzmani` | `zeynep@sirket.com` | `CALISAN` | Aktif | `"İnsan Kaynakları ve Finans"` departmanı çalışanı (`İK-11` departman dışı görev atama engelini test etmek için) |
+| `pasif_calisan` | `pasif@sirket.com` | `CALISAN` | Pasif | `İK-01` pasif kullanıcı giriş engelini ve `İK-11` pasif çalışana görev atama engelini test etmek için |
 
-- **Default Seeded Office Settings (`SistemAyarlari` — configurable by `SISTEM_YONETICISI`):**
-  - Timezone: `Europe/Istanbul` (`İK-04`)
-  - Shift Hours: `09:00` – `17:00` (`MONDAY`–`FRIDAY`)
-  - Office Coordinates: Latitude `41.0082`, Longitude `28.9784`
-  - Allowed Geofence Radius (`kabulYaricapiMetre`): `150` m (`İK-03`, editable in Settings)
-  - Max GPS Uncertainty (`maksimumBelirsizlikMetre`): `100` m (`İK-03`)
-  - Financial Rules: `yesilPuanEsikDakika = 60`, `kirmiziPuanAltDakika = 60`, `asiriGecEsikDakika = 120`, `yesilPuanPrimTutari = 500 TL`, `kirmiziPuanKesintiTutari = 100 TL`
+- **Varsayılan Ofis ve Konum Ayarları (`SistemAyarlari` — `SISTEM_YONETICISI` tarafından güncellenebilir):**
+  - **Saat Dilimi:** `Europe/Istanbul` (`İK-04`)
+  - **Mesai Saatleri:** `09:00` – `17:00` (Pazartesi – Cuma)
+  - **Ofis Koordinatları:** Enlem `41.0082`, Boylam `28.9784`
+  - **İzin Verilen Alan Yarıçapı (`kabulYaricapiMetre`):** `150` m (`İK-03`)
+  - **Maksimum GPS Belirsizliği (`maksimumBelirsizlikMetre`):** `100` m (`İK-03`)
+  - **Mali Kurallar:** `yesilPuanEsikDakika = 60`, `kirmiziPuanAltDakika = 60`, `asiriGecEsikDakika = 120`, `yesilPuanPrimTutari = 500 TL`, `kirmiziPuanKesintiTutari = 100 TL`
 
 ---
 
-## 6. Implemented Business Rules (`İK-01` – `İK-14`)
+## 6. Uygulanan İş Kuralları (`İK-01` – `İK-14`)
 
-All rule violations return structured JSON `{ success: false, rule: "IK-XX", message: "..." }` with HTTP `4xx` status codes and render immediately in Turkish via `<AlertBanner>` on every page and modal:
+Herhangi bir iş kuralı ihlal edildiğinde işlem durdurulur; backend `{ success: false, rule: "IK-XX", message: "..." }` formatında `4xx` HTTP durum kodu döndürür ve arayüzde `<AlertBanner>` bileşeni ile kullanıcıya Türkçe reddedilme mesajı gösterilir:
 
-- **`İK-01`**: Active account verification, password validation (`>= 6` chars), self-deactivation ban for `SISTEM_YONETICISI`, forgot-password notification flow (`POST /api/auth/forgot-password-request`), and admin temporary password reset (`PUT /api/admin-finance/users/:id/password`) with security notification until the user updates their password.
-- **`İK-02`**: Role-Based Access Control (RBAC) across `CALISAN`, `DEPARTMAN_YONETICISI`, `IK_HESAP_SORUMLUSU`, and `SISTEM_YONETICISI` endpoints and data scoping (employees view only their own records; department managers view only their own department).
-- **`İK-03`**: Haversine geofence verification and GPS signal uncertainty enforcement (`dogrulukPayi <= maksimumBelirsizlikMetre` and `mesafe + dogrulukPayi <= kabulYaricapiMetre`); out-of-range or uncertain GPS checks are rejected.
-- **`İK-04`**: Server-authoritative `Europe/Istanbul` timestamping (client timestamps are ignored; check-out cannot precede check-in).
-- **`İK-05`**: Single check-in and single check-out per day; check-out requires an existing daily check-in.
-- **`İK-06`**: Working-day validation for end-of-day `DEVAMSIZ` marking (`POST /api/admin-finance/attendance/mark-absent`); non-working days/weekends are rejected, and active employees without check-in or approved leave are marked `DEVAMSIZ`.
-- **`İK-07`**: Employees cannot directly modify attendance logs; they submit justified `DevamDuzeltmeTalebi` requests (`EKSIK_GIRIS`, `EKSIK_CIKIS`, `KONUM_HATASI`, no future date, no duplicate `BEKLIYOR`). `SISTEM_YONETICISI` evaluates with mandatory `kararGerekcesi`, recalculates points on approval, notifies the employee, and records `IslemGecmisiLog`.
-- **`İK-08`**: Full-day leave validation — end date cannot precede start date, no date overlap with existing `BEKLIYOR`/`ONAYLANDI` leaves, and mandatory `aciklama` (`>= 3` characters) for `SAGLIK` (Sağlık/Rapor) and `MAZERET` leaves (`YILLIK` and `UCRETSIZ` keep `aciklama` optional).
-- **`İK-09`**: Self-approval/self-evaluation ban; manager/admin leaves can only be evaluated or cancelled by another `SISTEM_YONETICISI`; rejecting a leave requires a non-empty `retGerekcesi`.
-- **`İK-10`**: Pending (`BEKLIYOR`) leaves can be cancelled directly by the employee; approved (`ONAYLANDI`) leaves require authorized manager/admin approval to cancel. Approved leave days block check-in and exempt the employee from `DEVAMSIZ` / red-point penalties.
-- **`İK-11`**: Tasks can only be assigned to active employees belonging to the task's target department (`DEPARTMAN_YONETICISI` is restricted to their own department; inactive or cross-department assignments are rejected).
-- **`İK-12`**: Employees cannot set task status directly to `TAMAMLANDI` (must move through `DEVAM_EDIYOR` → `INCELEME_BEKLIYOR`). Only the assigned `incelemeSorumlusu` may approve (`TAMAMLANDI`) or request revision (`DUZELTME_ISTENDI` with mandatory `retGerekcesi`), with full `GorevGecmisi` audit history.
-- **`İK-13`**: Server-side punctuality scoring (`<= -60` min early: `ERKEN` with candidate green point confirmed solely by `SISTEM_YONETICISI`; `60–119` min late: `GEC` + `kirmiziPuan: 1`; `>= 120` min late: `ASIRI_GEC`).
-- **`İK-14`**: `IK_HESAP_SORUMLUSU` calculates and locks monthly `AylikMaliOzet` (`5` confirmed green points = 1 bonus without monthly carryover; red-point deductions; `kilitliMi = true`), preventing any retroactive modification, correction approval, early-check-in approval, or `DEVAMSIZ` insertion for locked periods.
+- **`İK-01`:** Aktif hesap doğrulaması, minimum 6 karakter şifre zorunluluğu, `SISTEM_YONETICISI` hesabının kendini pasife alma engeli, şifremi unuttum bildirim akışı (`POST /api/auth/forgot-password-request`) ve yönetici geçici şifre sıfırlama (`PUT /api/admin-finance/users/:id/password`).
+- **`İK-02`:** `CALISAN`, `DEPARTMAN_YONETICISI`, `IK_HESAP_SORUMLUSU` ve `SISTEM_YONETICISI` rolleri için rol tabanlı erişim kontrolü (RBAC) ve veri kapsamı izolasyonu (çalışanlar yalnızca kendi kayıtlarını, departman yöneticileri yalnızca kendi departmanlarını görür).
+- **`İK-03`:** Haversine formülü ile ofis alanı mesafe doğrulaması ve GPS sinyal belirsizliği kontrolü (`dogrulukPayi <= maksimumBelirsizlikMetre` ve `mesafe + dogrulukPayi <= kabulYaricapiMetre`); sınır dışı veya yüksek belirsizlikli konumlar reddedilir.
+- **`İK-04`:** Sunucu taraflı `Europe/Istanbul` zaman damgası zorunluluğu (istemci saatleri dikkate alınmaz; çıkış zamanı giriş zamanından önce olamaz).
+- **`İK-05`:** Günlük tek giriş ve tek çıkış kuralı; aktif bir giriş kaydı olmadan çıkış işlemi yapılamaz.
+- **`İK-06`:** Gün sonu `DEVAMSIZ` işaretleme işlemi (`POST /api/admin-finance/attendance/mark-absent`) yalnızca çalışma günlerinde çalıştırılabilir; hafta sonları reddedilir ve giriş yapmamış veya onaylı izni olmayan aktif çalışanlar `DEVAMSIZ` olarak işaretlenir.
+- **`İK-07`:** Çalışanlar devam kayıtlarını doğrudan düzenleyemez; gerekçeli `DevamDuzeltmeTalebi` (`EKSIK_GIRIS`, `EKSIK_CIKIS`, `KONUM_HATASI`, ileri tarih engeli, mükerrer `BEKLIYOR` talebi engeli) oluşturur. `SISTEM_YONETICISI` zorunlu `kararGerekcesi` ile değerlendirir, onayda puanları yeniden hesaplar ve `IslemGecmisiLog` kaydı oluşturur.
+- **`İK-08`:** Tam gün izin doğrulaması — bitiş tarihi başlangıç tarihinden önce olamaz, mevcut `BEKLIYOR`/`ONAYLANDI` izinlerle tarih çakışması engellenir ve `SAGLIK` (Sağlık/Rapor) ile `MAZERET` izinlerinde en az 3 karakterlik `aciklama` zorunlu tutulur (`YILLIK` ve `UCRETSIZ` izinlerde isteğe bağlıdır).
+- **`İK-09`:** Kendi izin talebini onaylama/reddetme (öz-onay) yasağı; yönetici izinleri yalnızca başka bir `SISTEM_YONETICISI` tarafından değerlendirilebilir veya iptal edilebilir ve ret işleminde `retGerekcesi` zorunludur.
+- **`İK-10`:** Bekleyen (`BEKLIYOR`) izinler çalışan tarafından doğrudan iptal edilebilir; onaylanmış (`ONAYLANDI`) izinlerin iptali yetkili yönetici onayı gerektirir. Onaylı izin günlerinde işe giriş engellenir ve çalışan `DEVAMSIZ` / kırmızı puan cezasından muaf tutulur.
+- **`İK-11`:** Görevler yalnızca ilgili hedef departmandaki aktif çalışanlara atanabilir (`DEPARTMAN_YONETICISI` yalnızca kendi departmanına atama yapabilir; pasif veya departman dışı atamalar reddedilir).
+- **`İK-12`:** Çalışanlar görev durumunu doğrudan `TAMAMLANDI` yapamaz (`DEVAM_EDIYOR` → `INCELEME_BEKLIYOR` akışı zorunludur). Yalnızca atanan `incelemeSorumlusu` görevi onaylayabilir (`TAMAMLANDI`) veya zorunlu `retGerekcesi` ile revizyon isteyebilir (`DUZELTME_ISTENDI`); tüm adımlar `GorevGecmisi` tablosunda kayıt altına alınır.
+- **`İK-13`:** Sunucu taraflı dakiklik puanlaması (`<= -60` dk erken girişte aday yeşil puan oluşturulur ve yalnızca `SISTEM_YONETICISI` tarafından kesinleştirilir; `60–119` dk gecikmede `GEC` + `kirmiziPuan: 1`; `>= 120` dk gecikmede `ASIRI_GEC`).
+- **`İK-14`:** `IK_HESAP_SORUMLUSU` aylık `AylikMaliOzet` tablosunu hesaplar ve dönemi kilitler (her 5 kesinleşmiş yeşil puan = 1 prim hakkı, sonraki aya devretmez; kırmızı puan kesintileri uygulanır; `kilitliMi = true`). Kilitlenen dönemlerde geriye dönük düzeltme, puan onayı veya `DEVAMSIZ` ekleme işlemleri engellenir.
