@@ -113,6 +113,7 @@ export async function getProfile(req: Request, res: Response, next: NextFunction
 
 export async function updatePassword(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
+    // İK-01: Şifre güncellemesi aktif hesap, mevcut şifre doğrulaması ve en az 6 karakter kuralına tabidir.
     const { eskiSifre, yeniSifre } = passwordSchema.parse(req.body);
     Kullanici.yeniSifreGecerliMi(yeniSifre);
 
@@ -164,6 +165,7 @@ export async function markNotificationRead(req: Request, res: Response, next: Ne
     }
 
     const bildirim = await prisma.bildirim.findUnique({ where: { bildirimId } });
+    // İK-02: Kullanıcı yalnızca kendisine ait bildirimleri okundu olarak işaretleyebilir.
     if (!bildirim || bildirim.aliciKullaniciId !== req.user!.kullaniciId) {
       throw new KuralIhlaliHatasi("IK-02", "Bu bildirime erisim yetkiniz yok.", 403);
     }
@@ -179,7 +181,7 @@ export async function markNotificationRead(req: Request, res: Response, next: Ne
   }
 }
 
-// UC-01: Oturum acamayan kullanicinin sifre sifirlama / giris destegi talebini Sistem Yoneticilerine iletir.
+// UC-01 / İK-01: Oturum açamayan kullanıcının şifre sıfırlama talebi aktif Sistem Yöneticilerine bildirilir.
 export async function requestPasswordReset(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { kullaniciAdi, iletisimBilgisi } = forgotPasswordRequestSchema.parse(req.body);

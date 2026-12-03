@@ -63,7 +63,7 @@ export async function checkIn(req: Request, res: Response, next: NextFunction): 
 
     const konum = new KonumBilgisi(parsed.enlem, parsed.boylam, parsed.dogrulukPayi, sunucu.instant);
 
-    // IK-03, IK-04, IK-05, IK-13 kurallari domain katmaninda dogrulanir.
+    // İK-03, İK-04, İK-05, İK-10, İK-13: Ofis konum/belirsizlik kontrolü, sunucu saati, günde tek giriş, onaylı izin engeli ve erken/geç puanlama domain katmanında doğrulanır.
     const sonuc = DevamKaydiServisi.iseGirisHazirla({
       mevcutGunKaydiVarMi: Boolean(mevcutKayit),
       onayliIzinVarMi: Boolean(onayliIzin),
@@ -115,7 +115,7 @@ export async function checkOut(req: Request, res: Response, next: NextFunction):
 
     const konum = new KonumBilgisi(parsed.enlem, parsed.boylam, parsed.dogrulukPayi, sunucu.instant);
 
-    // IK-03, IK-04, IK-05 kurallari domain katmaninda dogrulanir.
+    // İK-03, İK-04, İK-05: Ofis konumu, sunucu saati ve aktif giriş olmadan çıkış yapılamaması kuralları domain katmanında doğrulanır.
     const sonuc = DevamKaydiServisi.iseCikisHazirla({
       mevcutKayit,
       konum,
@@ -257,6 +257,7 @@ export async function createCorrectionRequest(req: Request, res: Response, next:
 
 export async function getMyCorrectionRequests(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
+    // İK-02: Çalışan yalnızca kendi devam düzeltme taleplerini görüntüleyebilir.
     const talepler = await prisma.devamDuzeltmeTalebi.findMany({
       where: { calisanId: req.user!.kullaniciId },
       orderBy: { olusturmaZamani: "desc" },

@@ -789,6 +789,7 @@ export async function markAbsentForDate(req: Request, res: Response, next: NextF
 
 export async function getUsers(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
+    // İK-02: Departman Yöneticisi yalnızca kendi departmanındaki kullanıcıları görüntüleyebilir.
     const { rol, yonetilenDepartmanId } = req.user!;
     const where =
       rol === Rol.DEPARTMAN_YONETICISI ? { departmanId: yonetilenDepartmanId ?? -1 } : {};
@@ -882,6 +883,7 @@ export async function updateUserStatus(req: Request, res: Response, next: NextFu
       throw new KuralIhlaliHatasi("VERITABANI", "Kullanici bulunamadi.", 404);
     }
 
+    // İK-01: Sistem Yöneticisi kendi hesabını pasife alamaz; hesap aktiflik değişimi denetim izine işlenir.
     if (kullaniciId === req.user!.kullaniciId && !aktifMi) {
       throw new KuralIhlaliHatasi("IK-01", "Sistem yoneticisi kendi hesabini pasife alamaz.", 400);
     }
@@ -916,6 +918,7 @@ export async function updateUserStatus(req: Request, res: Response, next: NextFu
 
 export async function updateUserRole(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
+    // İK-02: Kullanıcı rol değişiklikleri yalnızca Sistem Yöneticisi tarafından yapılır ve denetim izine işlenir.
     const kullaniciId = Number(req.params.id);
     if (!Number.isInteger(kullaniciId) || kullaniciId <= 0) {
       throw new KuralIhlaliHatasi("DOGRULAMA", "Gecersiz kullanici kimligi.", 400);
@@ -1067,6 +1070,7 @@ export async function getSettings(_req: Request, res: Response, next: NextFuncti
 
 export async function updateSettings(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
+    // İK-03 & İK-14: Ofis konumu, çalışma saatleri ve puanlama parametreleri güncellenir; kilitli geçmiş mali özetler etkilenmez.
     const parsed = settingsSchema.parse(req.body);
     const mevcut = await getAyarlar();
     const sunucu = DevamKaydiServisi.sunucuZamaniGetir("Europe/Istanbul");

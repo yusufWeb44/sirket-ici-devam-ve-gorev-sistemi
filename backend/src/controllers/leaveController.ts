@@ -30,6 +30,7 @@ function parseDateOnly(dateStr: string): Date {
 export async function createLeave(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const parsed = createLeaveSchema.parse(req.body);
+    // İK-08: Sağlık/Rapor ve Mazeret izinlerinde açıklama (en az 3 karakter) zorunludur.
     IzinTalebiServisi.aciklamaKurallariniDogrula(parsed.izinTuru, parsed.aciklama);
     const baslangic = parseDateOnly(parsed.baslangicTarihi);
     const bitis = parseDateOnly(parsed.bitisTarihi);
