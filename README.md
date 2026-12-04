@@ -134,7 +134,22 @@ Projedeki tüm alan modellerinin, denetleyicilerin, ara yazılımların ve aray�
 
 ---
 
-## 6. Uygulanan İş Kuralları (`İK-01` – `İK-14`)
+## 6. Kullanım Senaryoları (UC-01 – UC-10)
+
+- **UC-01: Sisteme Giriş ve Oturum Yönetimi** (Aktör: Tüm Kullanıcılar | İlgili Kurallar: İK-01, İK-02 | Sorumlu: Ahmad Alamin - 230404933)
+- **UC-02: Konum Doğrulamalı Mesai Giriş / Çıkış İşlemi** (Aktör: Çalışan, Departman Yöneticisi | İlgili Kurallar: İK-03, İK-04, İK-05, İK-13 | Sorumlu: Ahmad Alamin - 230404933)
+- **UC-03: Günlük ve Aylık Devam Kayıtlarını Görüntüleme** (Aktör: Tüm Roller | İlgili Kurallar: İK-02, İK-06, İK-07 | Sorumlu: Ahmad Alamin - 230404933)
+- **UC-04: İzin Talebi Oluşturma ve Bekleyen Talebi İptal Etme** (Aktör: Tüm Roller | İlgili Kurallar: İK-08, İK-10 | Sorumlu: Adnan Dervis - 230404935)
+- **UC-05: İzin Taleplerini Değerlendirme (Onay / Ret) ve Onaylı İzin İptali** (Aktör: Departman Yöneticisi, Sistem Yöneticisi | İlgili Kurallar: İK-09, İK-10 | Sorumlu: Adnan Dervis - 230404935)
+- **UC-06: Görev Oluşturmak ve Departman Çalışanına Atamak** (Aktör: Departman Yöneticisi, Sistem Yöneticisi | İlgili Kurallar: İK-02, İK-11 | Sorumlu: Youssef AYOUBI - 230404906)
+- **UC-07: Görev Durumunu Güncellemek ve İncelemeye Göndermek** (Aktör: Atanan Çalışan | İlgili Kurallar: İK-02, İK-12 | Sorumlu: Youssef AYOUBI - 230404906)
+- **UC-08: Görevi İncelemek, Onaylamak ve Düzeltme İstemek** (Aktör: İnceleme Sorumlusu | İlgili Kurallar: İK-12 | Sorumlu: Ahmad Alamin - 230404933)
+- **UC-09: Aylık Mali Özet Hesaplama ve Dönem Kilitleme** (Aktör: İK ve Hesap Sorumlusu, Sistem Yöneticisi | İlgili Kurallar: İK-02, İK-13, İK-14 | Sorumlu: Mohamad BIRAHJAKLI - 230404939)
+- **UC-10: Şirket Ayarları, Kullanıcı/Rol Yönetimi ve İşlem Geçmişi Logları** (Aktör: Sistem Yöneticisi | İlgili Kurallar: İK-01, İK-07, İK-13 | Sorumlu: Mohamad BIRAHJAKLI - 230404939)
+
+---
+
+## 7. Uygulanan İş Kuralları (`İK-01` – `İK-14`)
 
 Herhangi bir iş kuralı ihlal edildiğinde işlem durdurulur; backend `{ success: false, rule: "IK-XX", message: "..." }` formatında `4xx` HTTP durum kodu döndürür ve arayüzde `<AlertBanner>` bileşeni ile kullanıcıya Türkçe reddedilme mesajı gösterilir:
 
