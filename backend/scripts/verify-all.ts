@@ -164,6 +164,7 @@ async function runTests(): Promise<void> {
 
     const adminId = adminLogin.data.user.kullaniciId;
     const yoneticiId = yoneticiLogin.data.user.kullaniciId;
+    const ikId = ikLogin.data.user.kullaniciId;
     const calisanId = calisanLogin.data.user.kullaniciId;
     const ikUzmaniId = ikUzmaniLogin.data.user.kullaniciId;
 
@@ -729,7 +730,55 @@ async function runTests(): Promise<void> {
     console.log("\n=== MODULE D: Task Lifecycle & Department Constraints ===");
 
     const yazilimDeptId = calisanLogin.data.user.departmanId!;
+    const ikDeptId = ikUzmaniLogin.data.user.departmanId!;
     const pasifUser = await prisma.kullanici.findUniqueOrThrow({ where: { kullaniciAdi: "pasif_calisan" } });
+
+    // D0: Non-manager roles (CALISAN & IK_HESAP_SORUMLUSU) blocked from POST /tasks -> 403
+    const empCreateTask = await request("/tasks", {
+      method: "POST",
+      token: calisanToken,
+      body: {
+        baslik: "Yetkisiz Calisan Gorevi",
+        aciklama: "CALISAN rolunun gorev olusturma denemesi",
+        oncelik: Oncelik.ORTA,
+        sonTeslimTarihi: "2026-12-28",
+        hedefDepartmanId: yazilimDeptId,
+      },
+    });
+    assertRuleError(empCreateTask, "IK-02", "Module D", "Calisan blocked from creating task (POST /tasks)", 403);
+
+    const ikCreateTask = await request("/tasks", {
+      method: "POST",
+      token: ikToken,
+      body: {
+        baslik: "Yetkisiz IK Gorevi",
+        aciklama: "IK_HESAP_SORUMLUSU rolunun gorev olusturma denemesi",
+        oncelik: Oncelik.ORTA,
+        sonTeslimTarihi: "2026-12-28",
+        hedefDepartmanId: ikDeptId,
+      },
+    });
+    assertRuleError(ikCreateTask, "IK-02", "Module D", "IK_HESAP_SORUMLUSU blocked from creating task (POST /tasks)", 403);
+
+    // D0b: DEPARTMAN_YONETICISI blocked from creating task for another department -> IK-11 (403)
+    const crossDeptCreateTask = await request("/tasks", {
+      method: "POST",
+      token: yoneticiToken,
+      body: {
+        baslik: "Farkli Departman Gorevi",
+        aciklama: "Departman yoneticisi baska departmana gorev olusturamaz",
+        oncelik: Oncelik.ORTA,
+        sonTeslimTarihi: "2026-12-28",
+        hedefDepartmanId: ikDeptId,
+      },
+    });
+    assertRuleError(
+      crossDeptCreateTask,
+      "IK-11",
+      "Module D",
+      "DepartmanYoneticisi blocked from creating task for another department",
+      403
+    );
 
     const newTaskRes = await request<{ gorev: { gorevId: number } }>("/tasks", {
       method: "POST",
@@ -761,6 +810,33 @@ async function runTests(): Promise<void> {
       body: { atananCalisanId: ikUzmaniId },
     });
     assertRuleError(assignOtherDept, "IK-11", "Module D", "Assigning task to different department (ik_uzmani) rejected", 400);
+
+    // D2b: Self-review prevention (assigning task to its own incelemeSorumlusuId) -> IK-11
+    const assignSelfReviewerByMgr = await request(`/tasks/${taskId}/assign`, {
+      method: "PATCH",
+      token: yoneticiToken,
+      body: { atananCalisanId: yoneticiId },
+    });
+    assertRuleError(
+      assignSelfReviewerByMgr,
+      "IK-11",
+      "Module D",
+      "DepartmanYoneticisi blocked from assigning task to himself (self-review)",
+      400
+    );
+
+    const assignReviewerByAdmin = await request(`/tasks/${taskId}/assign`, {
+      method: "PATCH",
+      token: adminToken,
+      body: { atananCalisanId: yoneticiId },
+    });
+    assertRuleError(
+      assignReviewerByAdmin,
+      "IK-11",
+      "Module D",
+      "Admin blocked from assigning task to its incelemeSorumlusuId (self-review)",
+      400
+    );
 
     // D3: Valid assignment to calisan -> logs GorevGecmisi + creates Bildirim
     const assignValid = await request<{ gorev: { durum: GorevDurumu; atananCalisanId: number } }>(
@@ -851,6 +927,81 @@ async function runTests(): Promise<void> {
     const historyRes = await request<{ gecmis: unknown[] }>(`/tasks/${taskId}/history`, { token: calisanToken });
     assertSuccess(historyRes, "Module D", "UC-08", "Task history recorded complete lifecycle transitions", 200);
     assert.ok(historyRes.data.gecmis.length >= 6);
+
+    // D7: Role-based task visibility -> IK-02
+    const ikTasksRes = await request<{
+      gorevler: { gorevId: number; atananCalisanId: number | null; incelemeSorumlusuId: number }[];
+    }>("/tasks", { token: ikToken });
+    assertSuccess(ikTasksRes, "Module D", "IK-02", "IK_HESAP_SORUMLUSU lists tasks within IK-02 scope", 200);
+    assert.equal(
+      ikTasksRes.data.gorevler.some((g) => g.gorevId === taskId),
+      false,
+      "IK_HESAP_SORUMLUSU must NOT see Yazilim Gelistirme tasks not assigned to or reviewed by them"
+    );
+    assert.equal(
+      ikTasksRes.data.gorevler.every(
+        (g) => g.atananCalisanId === ikId || g.incelemeSorumlusuId === ikId
+      ),
+      true,
+      "IK_HESAP_SORUMLUSU must only see tasks where they are atananCalisanId or incelemeSorumlusuId"
+    );
+
+    const ikUnauthorizedHistory = await request(`/tasks/${taskId}/history`, { token: ikToken });
+    assertRuleError(
+      ikUnauthorizedHistory,
+      "IK-02",
+      "Module D",
+      "IK_HESAP_SORUMLUSU blocked from unrelated task history",
+      403
+    );
+
+    const calisanTasksRes = await request<{
+      gorevler: { gorevId: number; atananCalisanId: number | null; incelemeSorumlusuId: number }[];
+    }>("/tasks", { token: calisanToken });
+    assertSuccess(calisanTasksRes, "Module D", "IK-02", "CALISAN lists tasks within IK-02 scope", 200);
+    assert.equal(
+      calisanTasksRes.data.gorevler.every(
+        (g) => g.atananCalisanId === calisanId || g.incelemeSorumlusuId === calisanId
+      ),
+      true,
+      "CALISAN must only see tasks where they are atananCalisanId or incelemeSorumlusuId"
+    );
+
+    // D8: Admin creating task for IK dept sets incelemeSorumlusuId = adminId (creator), allowing assignment to ik (IK_HESAP_SORUMLUSU)
+    const adminIkTaskRes = await request<{
+      gorev: { gorevId: number; incelemeSorumlusuId: number; hedefDepartmanId: number };
+    }>("/tasks", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        baslik: `IK Finans Raporu ${ts}`,
+        aciklama: "Admin tarafindan olusturulan IK departmani gorevi",
+        oncelik: Oncelik.ORTA,
+        sonTeslimTarihi: "2026-12-28",
+        hedefDepartmanId: ikDeptId,
+      },
+    });
+    assertSuccess(adminIkTaskRes, "Module D", "UC-06", "Admin creates task for IK department", 201);
+    const adminIkTaskId = adminIkTaskRes.data.gorev.gorevId;
+    tempTaskIds.push(adminIkTaskId);
+    assert.equal(
+      adminIkTaskRes.data.gorev.incelemeSorumlusuId,
+      adminId,
+      "incelemeSorumlusuId must default to creator (adminId), NOT hedefDept.yoneticiId (ikId)"
+    );
+    recordPass("Module D", "IK-11", "Admin-created IK task sets creator (admin) as incelemeSorumlusuId");
+
+    const assignToIkRes = await request<{ gorev: { atananCalisanId: number; incelemeSorumlusuId: number; durum: GorevDurumu } }>(
+      `/tasks/${adminIkTaskId}/assign`,
+      {
+        method: "PATCH",
+        token: adminToken,
+        body: { atananCalisanId: ikId },
+      }
+    );
+    assertSuccess(assignToIkRes, "Module D", "IK-11", "Admin assigns IK task to IK_HESAP_SORUMLUSU without self-review block", 200);
+    assert.equal(assignToIkRes.data.gorev.atananCalisanId, ikId);
+    assert.equal(assignToIkRes.data.gorev.incelemeSorumlusuId, adminId);
 
     // =========================================================================
     // MODULE E: Corrections, Audit Log & Monthly Financial Summary

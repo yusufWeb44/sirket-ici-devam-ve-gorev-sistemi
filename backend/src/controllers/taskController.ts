@@ -46,19 +46,18 @@ export async function getTasks(req: Request, res: Response, next: NextFunction):
   try {
     const { rol, kullaniciId, departmanId, yonetilenDepartmanId } = req.user!;
 
-    // IK-02: Calisan kendisine atanan gorevleri, yonetici kendi departmanini, admin/IK tum gorevleri gorur.
+    // İK-02: Sistem Yöneticisi tüm görevleri, Departman Yöneticisi yalnızca kendi departmanının görevlerini, Çalışan ve İK Hesap Sorumlusu yalnızca kendine atanan veya inceleme sorumlusu olduğu görevleri görür.
     const whereClause =
-      rol === Rol.CALISAN
-        ? { atananCalisanId: kullaniciId }
+      rol === Rol.SISTEM_YONETICISI
+        ? {}
         : rol === Rol.DEPARTMAN_YONETICISI
-          ? {
+          ? { hedefDepartmanId: yonetilenDepartmanId ?? departmanId ?? -1 }
+          : {
               OR: [
-                { hedefDepartmanId: yonetilenDepartmanId ?? departmanId ?? -1 },
-                { incelemeSorumlusuId: kullaniciId },
                 { atananCalisanId: kullaniciId },
+                { incelemeSorumlusuId: kullaniciId },
               ],
-            }
-          : {};
+            };
 
     const gorevler = await prisma.gorev.findMany({
       where: whereClause,
@@ -96,7 +95,19 @@ export async function getTasks(req: Request, res: Response, next: NextFunction):
 
 export async function createTask(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
+    // İK-11: Görev yalnızca Departman Yöneticisi veya Sistem Yöneticisi tarafından oluşturulabilir.
+    GorevServisi.olusturmaKurallariniDogrula({
+      olusturanRol: req.user!.rol,
+    });
+
     const parsed = createTaskSchema.parse(req.body);
+    // İK-11: Departman Yöneticisi yalnızca kendi departmanı için görev oluşturabilir.
+    GorevServisi.olusturmaKurallariniDogrula({
+      olusturanRol: req.user!.rol,
+      olusturanDepartmanId: req.user!.yonetilenDepartmanId ?? req.user!.departmanId ?? null,
+      hedefDepartmanId: parsed.hedefDepartmanId,
+    });
+
     const hedefDept = await prisma.departman.findUnique({
       where: { departmanId: parsed.hedefDepartmanId },
       include: { calisanlar: true },
@@ -106,8 +117,26 @@ export async function createTask(req: Request, res: Response, next: NextFunction
       throw new KuralIhlaliHatasi("IK-11", "Hedef departman bulunamadi.", 404);
     }
 
-    const incelemeSorumlusuId =
-      parsed.incelemeSorumlusuId ?? hedefDept.yoneticiId ?? req.user!.kullaniciId;
+    // İK-11: İnceleme sorumlusu varsayılan olarak görevi oluşturan yönetici/admin (req.user.kullaniciId) olur;
+    // açıkça geçersiz/yetkisiz bir inceleme sorumlusu gönderilirse reddedilir.
+    let incelemeSorumlusuId = req.user!.kullaniciId;
+    if (parsed.incelemeSorumlusuId !== undefined) {
+      const secilenInceleme = await prisma.kullanici.findUnique({
+        where: { kullaniciId: parsed.incelemeSorumlusuId },
+      });
+      if (
+        !secilenInceleme ||
+        !secilenInceleme.aktifMi ||
+        (secilenInceleme.rol !== Rol.DEPARTMAN_YONETICISI && secilenInceleme.rol !== Rol.SISTEM_YONETICISI)
+      ) {
+        throw new KuralIhlaliHatasi(
+          "IK-11",
+          "Secilen inceleme sorumlusu aktif bir Departman Yoneticisi veya Sistem Yoneticisi olmalidir.",
+          400
+        );
+      }
+      incelemeSorumlusuId = secilenInceleme.kullaniciId;
+    }
 
     const sunucu = DevamKaydiServisi.sunucuZamaniGetir("Europe/Istanbul");
     let baslangicDurumu = GorevDurumu.YENI;
@@ -127,13 +156,14 @@ export async function createTask(req: Request, res: Response, next: NextFunction
         aktifMi: hedefDept.aktifMi,
       });
 
-      // IK-11: Atama yapilacaksa yonetici yetkisi, ayni departman ve aktiflik zorunludur.
+      // IK-11: Atama yapilacaksa yonetici yetkisi, ayni departman, aktiflik ve oz-inceleme engeli zorunludur.
       GorevServisi.atamaKurallariniDogrula({
         gorevDurumu: GorevDurumu.YENI,
         hedefDepartman: deptDomain,
         hedefCalisan,
         atayanKullaniciRol: req.user!.rol,
         atayanYonetilenDepartmanId: req.user!.yonetilenDepartmanId,
+        incelemeSorumlusuId,
       });
 
       baslangicDurumu = GorevDurumu.ATANDI;
@@ -223,18 +253,20 @@ export async function assignTask(req: Request, res: Response, next: NextFunction
       aktifMi: gorev.hedefDepartman.aktifMi,
     });
 
-    // IK-11: Yonetici sadece hedef departmanindaki aktif calisana atama yapabilir.
+    const incelemeSorumlusuId =
+      req.user!.rol === Rol.DEPARTMAN_YONETICISI ? req.user!.kullaniciId : gorev.incelemeSorumlusuId;
+
+    // IK-11: Yonetici sadece hedef departmanindaki aktif ve inceleme sorumlusu olmayan calisana atama yapabilir.
     GorevServisi.atamaKurallariniDogrula({
       gorevDurumu: gorev.durum as GorevDurumu,
       hedefDepartman: deptDomain,
       hedefCalisan,
       atayanKullaniciRol: req.user!.rol,
       atayanYonetilenDepartmanId: req.user!.yonetilenDepartmanId,
+      incelemeSorumlusuId,
     });
 
     const sunucu = DevamKaydiServisi.sunucuZamaniGetir("Europe/Istanbul");
-    const incelemeSorumlusuId =
-      req.user!.rol === Rol.DEPARTMAN_YONETICISI ? req.user!.kullaniciId : gorev.incelemeSorumlusuId;
 
     const guncelGorev = await prisma.gorev.update({
       where: { gorevId },
@@ -358,6 +390,7 @@ export async function reviewTask(req: Request, res: Response, next: NextFunction
     GorevServisi.incelemeKarariDogrula({
       mevcutDurum: gorev.durum as GorevDurumu,
       incelemeSorumlusuId: gorev.incelemeSorumlusuId,
+      atananCalisanId: gorev.atananCalisanId,
       islemYapanId: req.user!.kullaniciId,
       onaylandiMi,
       retGerekcesi,
@@ -429,15 +462,17 @@ export async function getTaskHistory(req: Request, res: Response, next: NextFunc
       throw new KuralIhlaliHatasi("VERITABANI", "Gorev bulunamadi.", 404);
     }
 
-    // IK-02: Calisan sadece kendine atanan gorevin, yonetici kendi departmani/sorumlulugunun gecmisini gorebilir.
-    if (req.user!.rol === Rol.CALISAN && gorev.atananCalisanId !== req.user!.kullaniciId) {
+    // İK-02: Sistem Yöneticisi tüm geçmişleri, Departman Yöneticisi kendi departmanını, Çalışan ve İK Hesap Sorumlusu yalnızca atanan veya inceleme sorumlusu oldukları görevin geçmişini görür.
+    if (
+      (req.user!.rol === Rol.CALISAN || req.user!.rol === Rol.IK_HESAP_SORUMLUSU) &&
+      gorev.atananCalisanId !== req.user!.kullaniciId &&
+      gorev.incelemeSorumlusuId !== req.user!.kullaniciId
+    ) {
       throw new KuralIhlaliHatasi("IK-02", "Bu gorev gecmisini goruntuleme yetkiniz yok.", 403);
     }
     if (
       req.user!.rol === Rol.DEPARTMAN_YONETICISI &&
-      gorev.hedefDepartmanId !== (req.user!.yonetilenDepartmanId ?? req.user!.departmanId ?? -1) &&
-      gorev.incelemeSorumlusuId !== req.user!.kullaniciId &&
-      gorev.atananCalisanId !== req.user!.kullaniciId
+      gorev.hedefDepartmanId !== (req.user!.yonetilenDepartmanId ?? req.user!.departmanId ?? -1)
     ) {
       throw new KuralIhlaliHatasi("IK-02", "Bu gorev gecmisini goruntuleme yetkiniz yok.", 403);
     }

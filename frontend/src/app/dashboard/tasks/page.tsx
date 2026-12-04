@@ -47,17 +47,20 @@ export default function TasksPage() {
       setDepartmanlar(res.departmanlar);
       setCalisanlar(res.calisanlar);
       if (res.departmanlar.length > 0) {
-        setHedefDepartmanId((prev) => prev || String(user?.departmanId ?? res.departmanlar[0].departmanId));
+        setHedefDepartmanId(
+          (prev) => prev || String(user?.yonetilenDepartmanId ?? user?.departmanId ?? res.departmanlar[0].departmanId)
+        );
       }
     } catch (err) {
       setAlert(toAlertError(err));
     }
-  }, [user?.departmanId]);
+  }, [user?.departmanId, user?.yonetilenDepartmanId]);
 
   useEffect(() => {
     loadTasks();
   }, [loadTasks]);
 
+  // İK-11: Görev yalnızca Departman Yöneticisi (kendi departmanı) veya Sistem Yöneticisi tarafından oluşturulur.
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
     setAlert(null);
@@ -176,84 +179,87 @@ export default function TasksPage() {
 
       <AlertBanner alert={alert} onClose={() => setAlert(null)} />
 
-      <form onSubmit={handleCreateTask} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
-          <PlusCircle className="h-5 w-5 text-brand-700" />
-          <h3 className="text-base font-semibold text-slate-800">Yeni Görev Oluştur (UC-06)</h3>
-        </div>
+      {/* UC-06 / IK-11: Gorev olusturma yalnizca Departman Yoneticisi ve Sistem Yoneticisine aciktir */}
+      {canAssign && (
+        <form onSubmit={handleCreateTask} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
+            <PlusCircle className="h-5 w-5 text-brand-700" />
+            <h3 className="text-base font-semibold text-slate-800">Yeni Görev Oluştur (UC-06)</h3>
+          </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="lg:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-600">Görev Başlığı</label>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="lg:col-span-2">
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Görev Başlığı</label>
+              <input
+                type="text"
+                value={baslik}
+                onChange={(e) => setBaslik(e.target.value)}
+                placeholder="Örn: Haftalık Güvenlik Denetimi"
+                required
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Hedef Departman</label>
+              <select
+                value={hedefDepartmanId}
+                onChange={(e) => setHedefDepartmanId(e.target.value)}
+                required
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+              >
+                {departmanlar.map((d) => (
+                  <option key={d.departmanId} value={d.departmanId}>
+                    {d.departmanAdi}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Öncelik</label>
+              <select
+                value={oncelik}
+                onChange={(e) => setOncelik(e.target.value as Oncelik)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              >
+                <option value={Oncelik.DUSUK}>Düşük</option>
+                <option value={Oncelik.ORTA}>Orta</option>
+                <option value={Oncelik.YUKSEK}>Yüksek</option>
+                <option value={Oncelik.ACIL}>Acil</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Son Teslim Tarihi</label>
+              <input
+                type="date"
+                value={sonTeslimTarihi}
+                onChange={(e) => setSonTeslimTarihi(e.target.value)}
+                required
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="mt-3">
+            <label className="mb-1 block text-xs font-semibold text-slate-600">Açıklama</label>
             <input
               type="text"
-              value={baslik}
-              onChange={(e) => setBaslik(e.target.value)}
-              placeholder="Örn: Haftalık Güvenlik Denetimi"
+              value={aciklama}
+              onChange={(e) => setAciklama(e.target.value)}
+              placeholder="Görev kapsamı ve beklentiler"
               required
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">Hedef Departman</label>
-            <select
-              value={hedefDepartmanId}
-              onChange={(e) => setHedefDepartmanId(e.target.value)}
-              required
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-            >
-              {departmanlar.map((d) => (
-                <option key={d.departmanId} value={d.departmanId}>
-                  {d.departmanAdi}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">Öncelik</label>
-            <select
-              value={oncelik}
-              onChange={(e) => setOncelik(e.target.value as Oncelik)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-            >
-              <option value={Oncelik.DUSUK}>Düşük</option>
-              <option value={Oncelik.ORTA}>Orta</option>
-              <option value={Oncelik.YUKSEK}>Yüksek</option>
-              <option value={Oncelik.ACIL}>Acil</option>
-            </select>
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">Son Teslim Tarihi</label>
-            <input
-              type="date"
-              value={sonTeslimTarihi}
-              onChange={(e) => setSonTeslimTarihi(e.target.value)}
-              required
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-            />
-          </div>
-        </div>
 
-        <div className="mt-3">
-          <label className="mb-1 block text-xs font-semibold text-slate-600">Açıklama</label>
-          <input
-            type="text"
-            value={aciklama}
-            onChange={(e) => setAciklama(e.target.value)}
-            placeholder="Görev kapsamı ve beklentiler"
-            required
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-          />
-        </div>
-
-        <button
-          type="submit"
-          disabled={creating}
-          className="mt-4 rounded-xl bg-brand-700 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-60"
-        >
-          {creating ? "Oluşturuluyor..." : "Görevi Oluştur"}
-        </button>
-      </form>
+          <button
+            type="submit"
+            disabled={creating}
+            className="mt-4 rounded-xl bg-brand-700 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-60"
+          >
+            {creating ? "Oluşturuluyor..." : "Görevi Oluştur"}
+          </button>
+        </form>
+      )}
 
       <div className="space-y-4">
         {gorevler.length === 0 ? (
@@ -264,7 +270,8 @@ export default function TasksPage() {
         ) : (
           gorevler.map((g) => {
             const isAssignedToMe = g.atananCalisanId === user?.kullaniciId;
-            const isReviewer = g.incelemeSorumlusuId === user?.kullaniciId;
+            const isReviewer =
+              g.incelemeSorumlusuId === user?.kullaniciId && g.atananCalisanId !== user?.kullaniciId;
             const canEmployeeMove =
               isAssignedToMe &&
               (g.durum === GorevDurumu.ATANDI ||
@@ -329,7 +336,8 @@ export default function TasksPage() {
                         {calisanlar.map((c) => (
                           <option key={c.kullaniciId} value={c.kullaniciId}>
                             {c.ad} {c.soyad} ({c.rol}) {!c.aktifMi ? "[PASİF]" : ""}{" "}
-                            {c.departmanId !== g.hedefDepartmanId ? "[Farklı Dept]" : ""}
+                            {c.departmanId !== g.hedefDepartmanId ? "[Farklı Dept]" : ""}{" "}
+                            {c.kullaniciId === g.incelemeSorumlusuId ? "[İnceleme Sorumlusu]" : ""}
                           </option>
                         ))}
                       </select>

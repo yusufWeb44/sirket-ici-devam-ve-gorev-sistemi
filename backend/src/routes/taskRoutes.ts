@@ -16,7 +16,12 @@ const router = Router();
 
 router.use(authMiddleware);
 router.get("/", getTasks);
-router.post("/", createTask);
+// İK-02 & İK-11: Görev oluşturma yalnızca Departman Yöneticisi ve Sistem Yöneticisine açıktır.
+router.post(
+  "/",
+  rolGerekli([Rol.DEPARTMAN_YONETICISI, Rol.SISTEM_YONETICISI], "Gorev olusturma"),
+  createTask
+);
 router.patch(
   "/:id/assign",
   rolGerekli([Rol.DEPARTMAN_YONETICISI, Rol.SISTEM_YONETICISI], "Gorev atama"),
