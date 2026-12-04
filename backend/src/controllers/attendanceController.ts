@@ -3,10 +3,11 @@
 import { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import { prisma } from "../config/prisma";
-import { DevamDurumu, DuzeltmeTuru, IzinDurumu, KuralIhlaliHatasi, TalepDurumu } from "../domain/enums";
+import { DevamDurumu, DuzeltmeTuru, KuralIhlaliHatasi, TalepDurumu } from "../domain/enums";
 import { KonumBilgisi } from "../domain/KonumServisi";
 import { DevamKaydiServisi, SistemAyarlariVerisi } from "../domain/DevamKaydi";
 import { AylikMaliOzetServisi, DuzeltmeTalebiServisi } from "../domain/AylikMaliOzet";
+import { hasApprovedLeave } from "../services/hasApprovedLeave";
 
 const konumSchema = z.object({
   enlem: z.coerce.number().min(-90, "Gecersiz enlem degeri.").max(90, "Gecersiz enlem degeri."),
@@ -52,21 +53,14 @@ export async function checkIn(req: Request, res: Response, next: NextFunction): 
       },
     });
 
-    const onayliIzin = await prisma.izinTalebi.findFirst({
-      where: {
-        calisanId: req.user!.kullaniciId,
-        durum: IzinDurumu.ONAYLANDI,
-        baslangicTarihi: { lte: sunucu.tarihUtcDate },
-        bitisTarihi: { gte: sunucu.tarihUtcDate },
-      },
-    });
+    const onayliIzinVarMi = await hasApprovedLeave(req.user!.kullaniciId, sunucu.tarihUtcDate);
 
     const konum = new KonumBilgisi(parsed.enlem, parsed.boylam, parsed.dogrulukPayi, sunucu.instant);
 
     // İK-03, İK-04, İK-05, İK-10, İK-13: Ofis konum/belirsizlik kontrolü, sunucu saati, günde tek giriş, onaylı izin engeli ve erken/geç puanlama domain katmanında doğrulanır.
     const sonuc = DevamKaydiServisi.iseGirisHazirla({
       mevcutGunKaydiVarMi: Boolean(mevcutKayit),
-      onayliIzinVarMi: Boolean(onayliIzin),
+      onayliIzinVarMi,
       konum,
       ayarlar,
     });
@@ -204,6 +198,10 @@ export async function createCorrectionRequest(req: Request, res: Response, next:
     });
     if (mevcutMaliOzet) {
       AylikMaliOzetServisi.kilitKontrolu(mevcutMaliOzet.kilitliMi);
+    }
+
+    if (await hasApprovedLeave(req.user!.kullaniciId, tarihUtcDate)) {
+      throw new KuralIhlaliHatasi("IK-10", "Onaylı izin günleri için devam düzeltme talebi oluşturulamaz.", 400);
     }
 
     const mevcutKayit = await prisma.devamKaydi.findUnique({

@@ -18,6 +18,7 @@ import {
 import { DevamKaydiServisi, SistemAyarlariVerisi } from "../domain/DevamKaydi";
 import { AylikMaliOzetServisi, DuzeltmeTalebiServisi } from "../domain/AylikMaliOzet";
 import { Kullanici } from "../domain/Kullanici";
+import { hasApprovedLeave } from "../services/hasApprovedLeave";
 
 const evaluateCorrectionSchema = z.object({
   onay: z.boolean(),
@@ -494,6 +495,9 @@ export async function evaluateCorrectionRequest(req: Request, res: Response, nex
 
     if (onay) {
       await assertPeriodNotLocked(talep.calisanId, talep.tarih);
+      if (await hasApprovedLeave(talep.calisanId, talep.tarih)) {
+        throw new KuralIhlaliHatasi("IK-10", "Onaylı izin günlerine ait devam düzeltme talepleri onaylanamaz.", 400);
+      }
     }
 
     // IK-07: Talep durumu, zorunlu gerekce ve ayni gun saat tutarliligi domain katmaninda kontrol edilir.
