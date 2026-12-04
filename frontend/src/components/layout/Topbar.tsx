@@ -162,7 +162,7 @@ export function Topbar({ onMenuToggle }: TopbarProps) {
                     <p className="mt-1 leading-relaxed text-[#5B6B8C]">{b.mesaj}</p>
                     {b.olusturmaZamani && (
                       <p className="mt-1 text-[10px] tabular-nums text-[#8E9DBB]">
-                        {new Date(b.olusturmaZamani).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}
+                        {new Date(b.olusturmaZamani).toLocaleString("tr-TR-u-nu-latn", { timeZone: "Europe/Istanbul" })}
                       </p>
                     )}
                   </button>

@@ -511,7 +511,7 @@ export default function DashboardOverviewPage() {
               <div>
                 <dt className="text-[11px] text-[#5B6B8C]">Temel Ücret (Örnek)</dt>
                 <dd className="font-semibold tabular-nums text-[#172347]">
-                  {user.temelUcret.toLocaleString("tr-TR")} TL
+                  {user.temelUcret.toLocaleString("tr-TR-u-nu-latn")} TL
                 </dd>
               </div>
             </dl>

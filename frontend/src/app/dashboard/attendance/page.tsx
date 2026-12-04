@@ -16,6 +16,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { AlertBanner } from "@/components/common/AlertBanner";
+import { LatinDateTimeInput, LatinNumberInput } from "@/components/common/LatinInput";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { apiRequest, toAlertError } from "@/services/api";
 import { AlertState, DevamDuzeltmeTalebi, DevamKaydi, DuzeltmeTuru } from "@/types/domain";
@@ -242,7 +243,7 @@ export default function AttendancePage() {
 
   const formatDateTime = (iso: string | null) => {
     if (!iso) return "-";
-    return new Date(iso).toLocaleTimeString("tr-TR", {
+    return new Date(iso).toLocaleTimeString("tr-TR-u-nu-latn", {
       timeZone: data?.ayarlar.zamanDilimi || "Europe/Istanbul",
       hour: "2-digit",
       minute: "2-digit",
@@ -494,39 +495,36 @@ export default function AttendancePage() {
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-600">Enlem (Latitude)</label>
-              <input
-                type="number"
-                step="any"
+              <LatinNumberInput
+                decimal
                 value={enlem}
-                onChange={(e) => {
+                onValueChange={(value) => {
                   setLocationState("idle");
-                  setEnlem(e.target.value);
+                  setEnlem(value);
                 }}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#2563EB] focus:outline-none"
               />
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-600">Boylam (Longitude)</label>
-              <input
-                type="number"
-                step="any"
+              <LatinNumberInput
+                decimal
                 value={boylam}
-                onChange={(e) => {
+                onValueChange={(value) => {
                   setLocationState("idle");
-                  setBoylam(e.target.value);
+                  setBoylam(value);
                 }}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#2563EB] focus:outline-none"
               />
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-600">Doğruluk Payı (metre)</label>
-              <input
-                type="number"
-                step="any"
+              <LatinNumberInput
+                decimal
                 value={dogrulukPayi}
-                onChange={(e) => {
+                onValueChange={(value) => {
                   setLocationState("idle");
-                  setDogrulukPayi(e.target.value);
+                  setDogrulukPayi(value);
                 }}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#2563EB] focus:outline-none"
               />
@@ -627,10 +625,10 @@ export default function AttendancePage() {
           <div className="mt-3 space-y-3">
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-600">Tarih</label>
-              <input
+              <LatinDateTimeInput
                 type="date"
                 value={duzTarih}
-                onChange={(e) => setDuzTarih(e.target.value)}
+                onValueChange={(value) => setDuzTarih(value)}
                 required
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#2563EB] focus:outline-none"
               />

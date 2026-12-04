@@ -4,6 +4,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { CheckCircle, ClipboardList, History, PlusCircle, Send, UserPlus, XCircle } from "lucide-react";
 import { AlertBanner } from "@/components/common/AlertBanner";
+import { LatinDateTimeInput } from "@/components/common/LatinInput";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { useAuth } from "@/context/AuthContext";
 import { apiRequest, toAlertError } from "@/services/api";
@@ -229,10 +230,10 @@ export default function TasksPage() {
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-600">Son Teslim Tarihi</label>
-              <input
+              <LatinDateTimeInput
                 type="date"
                 value={sonTeslimTarihi}
-                onChange={(e) => setSonTeslimTarihi(e.target.value)}
+                onValueChange={(value) => setSonTeslimTarihi(value)}
                 required
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
@@ -472,7 +473,7 @@ export default function TasksPage() {
                       {item.oncekiDurum ?? "-"} → {item.yeniDurum}
                     </span>
                     <span className="text-slate-500">
-                      {new Date(item.islemZamani).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}
+                      {new Date(item.islemZamani).toLocaleString("tr-TR-u-nu-latn", { timeZone: "Europe/Istanbul" })}
                     </span>
                   </div>
                   <p className="mt-1 text-slate-700">{item.yorum}</p>

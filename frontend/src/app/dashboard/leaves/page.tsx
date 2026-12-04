@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { CalendarPlus, Check, ShieldBan, X } from "lucide-react";
 import { AlertBanner } from "@/components/common/AlertBanner";
+import { LatinDateTimeInput } from "@/components/common/LatinInput";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { useAuth } from "@/context/AuthContext";
 import { apiRequest, toAlertError } from "@/services/api";
@@ -154,20 +155,20 @@ export default function LeavesPage() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-600">Başlangıç Tarihi</label>
-            <input
+            <LatinDateTimeInput
               type="date"
               value={baslangicTarihi}
-              onChange={(e) => setBaslangicTarihi(e.target.value)}
+              onValueChange={(value) => setBaslangicTarihi(value)}
               required
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-600">Bitiş Tarihi</label>
-            <input
+            <LatinDateTimeInput
               type="date"
               value={bitisTarihi}
-              onChange={(e) => setBitisTarihi(e.target.value)}
+              onValueChange={(value) => setBitisTarihi(value)}
               required
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             />

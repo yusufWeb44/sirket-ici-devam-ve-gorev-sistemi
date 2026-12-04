@@ -17,6 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import { AlertBanner } from "@/components/common/AlertBanner";
+import { LatinDateTimeInput, LatinNumberInput } from "@/components/common/LatinInput";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { useAuth } from "@/context/AuthContext";
 import { apiRequest, resetUserPassword, toAlertError } from "@/services/api";
@@ -744,19 +745,19 @@ export default function AdminFinancePage() {
           <div className="flex flex-wrap items-end gap-3">
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-600">Başlangıç</label>
-              <input
+              <LatinDateTimeInput
                 type="date"
                 value={baslangic}
-                onChange={(e) => setBaslangic(e.target.value)}
+                onValueChange={(value) => setBaslangic(value)}
                 className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
               />
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-600">Bitiş</label>
-              <input
+              <LatinDateTimeInput
                 type="date"
                 value={bitis}
-                onChange={(e) => setBitis(e.target.value)}
+                onValueChange={(value) => setBitis(value)}
                 className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
               />
             </div>
@@ -855,21 +856,17 @@ export default function AdminFinancePage() {
               )}
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">Yıl</label>
-                <input
-                  type="number"
+                <LatinNumberInput
                   value={finYil}
-                  onChange={(e) => setFinYil(e.target.value)}
+                  onValueChange={(value) => setFinYil(value)}
                   className="w-24 rounded-xl border border-slate-300 px-3 py-2 text-xs"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">Ay</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={12}
+                <LatinNumberInput
                   value={finAy}
-                  onChange={(e) => setFinAy(e.target.value)}
+                  onValueChange={(value) => setFinAy(value)}
                   className="w-20 rounded-xl border border-slate-300 px-3 py-2 text-xs"
                 />
               </div>
@@ -1154,10 +1151,10 @@ export default function AdminFinancePage() {
                 Seçilen çalışma gününde girişi ve onaylı izni olmayan aktif çalışanları DEVAMSIZ olarak işaretler.
               </p>
               <div className="mt-4 flex flex-wrap items-center gap-3">
-                <input
+                <LatinDateTimeInput
                   type="date"
                   value={absentDate}
-                  onChange={(e) => setAbsentDate(e.target.value)}
+                  onValueChange={(value) => setAbsentDate(value)}
                   className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
                 <button
@@ -1208,7 +1205,7 @@ export default function AdminFinancePage() {
                           <span className="font-medium text-[#172347]">({reqItem.fullName})</span>
                         )}
                         <span className="text-[11px] tabular-nums text-[#855000]">
-                          - {new Date(reqItem.timestamp).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}
+                          - {new Date(reqItem.timestamp).toLocaleString("tr-TR-u-nu-latn", { timeZone: "Europe/Istanbul" })}
                         </span>
                       </div>
                       <p className="text-[11.5px] text-[#855000]">
@@ -1536,75 +1533,73 @@ export default function AdminFinancePage() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-2">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">Şirket Enlem</label>
-                <input
-                  type="number"
-                  step="any"
+                <LatinNumberInput
+                  decimal
                   value={settings.sirketEnlem}
-                  onChange={(e) => setSettings({ ...settings, sirketEnlem: Number(e.target.value) })}
+                  onValueChange={(value) => setSettings({ ...settings, sirketEnlem: Number(value) })}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">Şirket Boylam</label>
-                <input
-                  type="number"
-                  step="any"
+                <LatinNumberInput
+                  decimal
                   value={settings.sirketBoylam}
-                  onChange={(e) => setSettings({ ...settings, sirketBoylam: Number(e.target.value) })}
+                  onValueChange={(value) => setSettings({ ...settings, sirketBoylam: Number(value) })}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">Kabul Yarıçapı (m)</label>
-                <input
-                  type="number"
+                <LatinNumberInput
                   value={settings.kabulYaricapiMetre}
-                  onChange={(e) => setSettings({ ...settings, kabulYaricapiMetre: Number(e.target.value) })}
+                  onValueChange={(value) => setSettings({ ...settings, kabulYaricapiMetre: Number(value) })}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">Maksimum GPS Belirsizliği (m)</label>
-                <input
-                  type="number"
+                <LatinNumberInput
                   value={settings.maksimumBelirsizlikMetre}
-                  onChange={(e) => setSettings({ ...settings, maksimumBelirsizlikMetre: Number(e.target.value) })}
+                  onValueChange={(value) => setSettings({ ...settings, maksimumBelirsizlikMetre: Number(value) })}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">Mesai Başlangıç (SS:DD)</label>
-                <input
-                  type="text"
+                <LatinDateTimeInput
+                  type="time"
                   value={settings.mesaiBaslangic}
-                  onChange={(e) => setSettings({ ...settings, mesaiBaslangic: e.target.value })}
+                  onValueChange={(value) => setSettings({ ...settings, mesaiBaslangic: value })}
+                  required
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">Mesai Bitiş (SS:DD)</label>
-                <input
-                  type="text"
+                <LatinDateTimeInput
+                  type="time"
                   value={settings.mesaiBitis}
-                  onChange={(e) => setSettings({ ...settings, mesaiBitis: e.target.value })}
+                  onValueChange={(value) => setSettings({ ...settings, mesaiBitis: value })}
+                  required
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">5 Yeşil Puan Primi (TL)</label>
-                <input
-                  type="number"
+                <LatinNumberInput
+                  decimal
                   value={settings.yesilPuanPrimTutari}
-                  onChange={(e) => setSettings({ ...settings, yesilPuanPrimTutari: Number(e.target.value) })}
+                  onValueChange={(value) => setSettings({ ...settings, yesilPuanPrimTutari: Number(value) })}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">1 Kırmızı Puan Kesintisi (TL)</label>
-                <input
-                  type="number"
+                <LatinNumberInput
+                  decimal
                   value={settings.kirmiziPuanKesintiTutari}
-                  onChange={(e) => setSettings({ ...settings, kirmiziPuanKesintiTutari: Number(e.target.value) })}
+                  onValueChange={(value) => setSettings({ ...settings, kirmiziPuanKesintiTutari: Number(value) })}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
@@ -1650,7 +1645,7 @@ export default function AdminFinancePage() {
                 {auditLogs.map((log) => (
                   <tr key={log.logId} className="hover:bg-slate-50/70">
                     <td className="px-3 py-2.5 whitespace-nowrap">
-                      {new Date(log.islemZamani).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}
+                      {new Date(log.islemZamani).toLocaleString("tr-TR-u-nu-latn", { timeZone: "Europe/Istanbul" })}
                     </td>
                     <td className="px-3 py-2.5">
                       {log.islemYapan?.ad} {log.islemYapan?.soyad}
@@ -1706,10 +1701,10 @@ export default function AdminFinancePage() {
                 {corrModal.duzeltmeTuru !== "EKSIK_CIKIS" && (
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-600">Düzeltilmiş Giriş</label>
-                    <input
+                    <LatinDateTimeInput
                       type="time"
                       value={corrGirisSaat}
-                      onChange={(e) => setCorrGirisSaat(e.target.value)}
+                      onValueChange={(value) => setCorrGirisSaat(value)}
                       className="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm"
                     />
                   </div>
@@ -1717,10 +1712,10 @@ export default function AdminFinancePage() {
                 {corrModal.duzeltmeTuru !== "EKSIK_GIRIS" && (
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-600">Düzeltilmiş Çıkış</label>
-                    <input
+                    <LatinDateTimeInput
                       type="time"
                       value={corrCikisSaat}
-                      onChange={(e) => setCorrCikisSaat(e.target.value)}
+                      onValueChange={(value) => setCorrCikisSaat(value)}
                       className="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm"
                     />
                   </div>
